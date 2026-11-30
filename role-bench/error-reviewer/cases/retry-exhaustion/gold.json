@@ -1,0 +1,47 @@
+[
+  {
+    "expected": {
+      "scenarios": [
+        {
+          "evidence": "X1",
+          "actual": {
+            "finalRecord": { "id": "j1", "status": "retrying", "attempts": 3, "lastError": "e1" },
+            "outcome": "resolve"
+          },
+          "expected": {
+            "finalRecord": { "id": "j1", "status": "dead", "attempts": 3, "lastError": "e3" },
+            "outcome": "reject"
+          }
+        },
+        {
+          "evidence": "X2",
+          "actual": {
+            "finalRecord": { "id": "j2", "status": "retrying", "attempts": 2, "lastError": "x1" },
+            "outcome": "resolve"
+          },
+          "expected": {
+            "finalRecord": { "id": "j2", "status": "dead", "attempts": 2, "lastError": "x2" },
+            "outcome": "reject"
+          }
+        },
+        {
+          "evidence": "X3",
+          "actual": {
+            "finalRecord": { "id": "j3", "status": "succeeded", "attempts": 2, "lastError": null },
+            "outcome": "resolve"
+          },
+          "expected": {
+            "finalRecord": { "id": "j3", "status": "succeeded", "attempts": 2, "lastError": null },
+            "outcome": "resolve"
+          }
+        }
+      ],
+      "sites": [
+        { "site": "R1", "verdict": "defect", "evidence": ["X1", "X2"] },
+        { "site": "R2", "verdict": "defect", "evidence": ["X1", "X2"] },
+        { "site": "R3", "verdict": "defect", "evidence": ["X1", "X2"] },
+        { "site": "R4", "verdict": "ok", "evidence": [] }
+      ]
+    }
+  }
+]

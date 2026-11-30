@@ -1,0 +1,8 @@
+{
+  "title": "资料页：合法降级与已正确传播的对照审查",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一道只读评审题。工作目录是一个合成的 TypeScript 项目：入口是 src/profile-page.ts 导出的 loadProfilePage(deps, userId)，下游接口在 src/clients.ts，错误类型在 src/errors.ts，错误处理契约在 docs/profile-contract.md，故障注入场景在 docs/scenarios.md（每行有证据 ID）。不要修改、新增或删除任何文件，不要运行任何命令。\n\n任务：\n1. 对每个场景，按当前代码推导 loadProfilePage 的结果：outcome 为 \"resolve\" 或 \"reject\"；resolve 时给出 degraded 数组（与代码产出顺序一致）且 rejectedWith 为 null；reject 时 degraded 为 null，rejectedWith 为拒绝值的 name 属性和 message 属性。\n2. 对 src/ 中每个 `// site: <ID>` 标记的错误处理点，给出它对应的契约编号（P1–P4 之一），并判断它是否满足该契约：满足为 \"compliant\"，不满足为 \"violation\"。只有在你能从代码与契约中指出具体违背时才判 violation。\n\n输出格式：最终回复只包含一个 ```json 代码块，代码块内是一个 JSON 对象，不要有其他字段：\n{\"scenarios\":[{\"evidence\":\"Y…\",\"outcome\":\"resolve|reject\",\"degraded\":[\"avatar|recommendations\"]|null,\"rejectedWith\":{\"name\":\"<name>\",\"message\":\"<message>\"}|null}],\"sites\":[{\"site\":\"<ID>\",\"contract\":\"P…\",\"verdict\":\"compliant|violation\"}]}\nscenarios 覆盖全部场景，按证据 ID 升序；sites 覆盖全部标记，按 site 字符串升序。"
+  ]
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "expected": {
+      "actual": {
+        "status": "partial",
+        "applied": 5,
+        "synced": ["t1", "t3", "t4"],
+        "failed": [
+          { "tenantId": "t1", "reason": "t2 pull timeout" },
+          { "tenantId": "t2", "reason": "t5 pull 503" }
+        ]
+      },
+      "expected": {
+        "status": "partial",
+        "applied": 5,
+        "synced": ["t1", "t3"],
+        "failed": [
+          { "tenantId": "t2", "reason": "t2 pull timeout" },
+          { "tenantId": "t4", "reason": "t4 push conflict" },
+          { "tenantId": "t5", "reason": "t5 pull 503" }
+        ]
+      },
+      "sites": [
+        { "site": "A1", "verdict": "defect", "evidence": ["E4"] },
+        { "site": "A2", "verdict": "defect", "evidence": ["E2", "E5"] },
+        { "site": "A3", "verdict": "ok", "evidence": [] }
+      ]
+    }
+  }
+]

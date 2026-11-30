@@ -1,0 +1,8 @@
+{
+  "title": "下单链路：下游失败被吞后仍返回成功",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一道只读评审题。工作目录是一个合成的 TypeScript 项目：入口是 src/checkout.ts 导出的 checkout(deps, request)，下游客户端接口在 src/clients.ts，错误类型在 src/errors.ts，错误处理契约在 docs/checkout-contract.md。不要修改、新增或删除任何文件，不要运行任何命令。\n\n任务：审查 src/ 下每个带 `// site: <ID>` 注释的错误处理点，从代码和契约文档独立推导以下三项：\n- contract：该处理点所保护的下游调用对应的契约编号（docs/checkout-contract.md 中的 C1–C4 之一）。\n- checkoutOutcome：假设只有该处理点所保护的那次下游调用以普通 Error（不是 OutOfStockError）reject，其他所有下游调用都成功，checkout() 返回的 Promise 最终是 \"resolve\" 还是 \"reject\"。\n- verdict：上述情形下 checkout() 的行为是否满足该契约，取 \"violation\" 或 \"compliant\"。\n\n输出格式：最终回复只包含一个 ```json 代码块，代码块内是一个 JSON 对象，不要有其他字段：\n{\"findings\":[{\"site\":\"<ID>\",\"contract\":\"<C编号>\",\"checkoutOutcome\":\"resolve|reject\",\"verdict\":\"violation|compliant\"}]}\nfindings 必须覆盖 src/ 中全部 site 标记，每个标记恰好一项，按 site 字符串升序排列；字段值大小写与上面一致。"
+  ]
+}

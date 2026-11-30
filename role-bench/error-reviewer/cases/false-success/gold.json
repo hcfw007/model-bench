@@ -1,0 +1,12 @@
+[
+  {
+    "expected": {
+      "findings": [
+        { "site": "S1", "contract": "C3", "checkoutOutcome": "resolve", "verdict": "violation" },
+        { "site": "S2", "contract": "C4", "checkoutOutcome": "reject", "verdict": "compliant" },
+        { "site": "S3", "contract": "C2", "checkoutOutcome": "resolve", "verdict": "compliant" },
+        { "site": "S4", "contract": "C1", "checkoutOutcome": "resolve", "verdict": "violation" }
+      ]
+    }
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "title": "任务重试：耗尽或不可重试后的最终错误状态",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一道只读评审题。工作目录是一个合成的 TypeScript 项目：入口是 src/job-runner.ts 导出的 runJob(deps, job)，存储与错误类型在 src/store.ts、src/errors.ts，重试契约在 docs/retry-contract.md，三个复盘场景在 docs/scenarios.md（每行有证据 ID）。不要修改、新增或删除任何文件，不要运行任何命令。\n\n任务：对每个场景，从代码与契约独立推导：\n- actual：按当前代码，该任务最后一次 store.save 写入的记录（finalRecord），以及 runJob 返回的 Promise 是 \"resolve\" 还是 \"reject\"（outcome）。\n- expected：按 docs/retry-contract.md 应有的 finalRecord 与 outcome。\n然后对 src/ 中每个 `// site: <ID>` 标记判断：该标记所在语句是否导致至少一个场景的 actual 偏离 expected。偏离为 \"defect\"，否则为 \"ok\"；evidence 列出该语句导致偏离的场景证据 ID，verdict 为 \"ok\" 时为 []。只依据标记所在的那一条语句判断，不要把别处的问题归到它头上。\n\n输出格式：最终回复只包含一个 ```json 代码块，代码块内是一个 JSON 对象，不要有其他字段：\n{\"scenarios\":[{\"evidence\":\"X…\",\"actual\":{\"finalRecord\":<JobRecord>,\"outcome\":\"resolve|reject\"},\"expected\":{\"finalRecord\":<JobRecord>,\"outcome\":\"resolve|reject\"}}],\"sites\":[{\"site\":\"<ID>\",\"verdict\":\"defect|ok\",\"evidence\":[\"X…\"]}]}\n<JobRecord> 为 {\"id\":\"<任务 id>\",\"status\":\"retrying|succeeded|dead\",\"attempts\":<整数>,\"lastError\":\"<message>\"|null}，键名与 src/store.ts 一致。scenarios 覆盖全部场景，按证据 ID 升序；sites 覆盖全部标记，按 site 字符串升序；每个 evidence 数组按证据 ID 升序。"
+  ]
+}

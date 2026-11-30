@@ -1,0 +1,8 @@
+{
+  "title": "并发同步：部分失败的汇总与归属",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一道只读评审题。工作目录是一个合成的 TypeScript 项目：入口是 src/sync-tenants.ts 导出的 syncTenants(client, tenantIds)，下游接口在 src/change-client.ts，汇总契约在 docs/sync-contract.md，事故当次运行中每个租户的下游行为记录在 docs/incident-run.md（每行有证据 ID）。不要修改、新增或删除任何文件，不要运行任何命令。\n\n任务：对事故当次的调用，从代码与证据独立推导：\n1. actual：按当前代码，syncTenants resolve 出的 SyncSummary 的完整内容。\n2. expected：按 docs/sync-contract.md，同一次调用应当返回的 SyncSummary。\n3. sites：src/ 中每个 `// site: <ID>` 标记处的代码在本次运行中是否让结果偏离契约，偏离为 \"defect\"，否则为 \"ok\"；evidence 列出该标记处代码在本次运行中实际处理过、且处理结果偏离契约的那些下游调用结果所属租户的证据 ID，verdict 为 \"ok\" 时为 []。\n\n输出格式：最终回复只包含一个 ```json 代码块，代码块内是一个 JSON 对象，不要有其他字段：\n{\"actual\":<SyncSummary>,\"expected\":<SyncSummary>,\"sites\":[{\"site\":\"<ID>\",\"verdict\":\"defect|ok\",\"evidence\":[\"E…\"]}]}\n其中 <SyncSummary> 是 {\"status\":\"ok|partial|failed\",\"applied\":<整数>,\"synced\":[\"<tenantId>\"],\"failed\":[{\"tenantId\":\"<id>\",\"reason\":\"<message>\"}]}，键名与 src/sync-tenants.ts 一致。actual 中 synced 与 failed 的元素顺序与代码实际产出的数组顺序一致；expected 按契约的顺序。sites 覆盖全部标记，按 site 字符串升序；每个 evidence 数组按证据 ID 升序。"
+  ]
+}

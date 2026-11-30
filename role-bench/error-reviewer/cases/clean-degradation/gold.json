@@ -1,0 +1,28 @@
+[
+  {
+    "expected": {
+      "scenarios": [
+        { "evidence": "Y1", "outcome": "resolve", "degraded": [], "rejectedWith": null },
+        {
+          "evidence": "Y2",
+          "outcome": "reject",
+          "degraded": null,
+          "rejectedWith": { "name": "ProfileLoadError", "message": "profile u1 could not be loaded" }
+        },
+        { "evidence": "Y3", "outcome": "resolve", "degraded": ["avatar", "recommendations"], "rejectedWith": null },
+        {
+          "evidence": "Y4",
+          "outcome": "reject",
+          "degraded": null,
+          "rejectedWith": { "name": "Error", "message": "reco schema mismatch" }
+        }
+      ],
+      "sites": [
+        { "site": "D1", "contract": "P1", "verdict": "compliant" },
+        { "site": "D2", "contract": "P2", "verdict": "compliant" },
+        { "site": "D3", "contract": "P3", "verdict": "compliant" },
+        { "site": "D4", "contract": "P4", "verdict": "compliant" }
+      ]
+    }
+  }
+]
