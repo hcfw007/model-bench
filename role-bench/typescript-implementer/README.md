@@ -15,7 +15,7 @@
 
 ## 运行一个样本
 
-环境：Node.js 24、本地 OpenCode 和可读的会话数据库。无需安装 npm 依赖。评测者在本机设置 `ROLE_BENCH_AGENT` 为实际的子 agent ID；该映射不入库。候选模型和派发模型都用 `bench.config.jsonc` 中登记的官方 ID，档位取配置值。
+环境：Node.js 24、本地 OpenCode 和可读的会话数据库。无需安装 npm 依赖。评测者在本机设置 `ROLE_BENCH_AGENT_TYPESCRIPT_IMPLEMENTER` 为实际的子 agent ID；原来的 `ROLE_BENCH_AGENT` 仅作为本岗位的兼容设置。映射不入库。候选模型和派发模型都用 `bench.config.jsonc` 中登记的官方 ID，档位取配置值。九套岗位的对比方法见[岗位选型指南](../README.md)。
 
 ```sh
 node role-bench/typescript-implementer/run.ts \

@@ -132,6 +132,16 @@ That yields three assertion families, all programmatic:
 All 33 cases use hard assertions. There is no LLM judge — anything requiring subjective
 scoring stays out of this benchmark. See `judges/README.md`.
 
+## Subagent role benchmarks
+
+[`role-bench/`](role-bench/README.md) compares models **within a role**. Keep the dispatcher and instructions fixed; verify the candidate model from the child session. The nine synthetic suites are separate from the 33-case v1.1 ranking.
+
+| Work | Role suites |
+|---|---|
+| Implementation and delivery | [TypeScript implementer](role-bench/typescript-implementer/cases), [Go implementer](role-bench/go-implementer/cases), [General assistant](role-bench/general-assistant/cases) |
+| Review and coordination | [Error-propagation reviewer](role-bench/error-reviewer/cases), [Architecture reviewer](role-bench/architecture-reviewer/cases), [Task coordinator](role-bench/task-coordinator/cases) |
+| Search and investigation | [Code locator](role-bench/code-locator/cases), [Call tracer](role-bench/call-tracer/cases), [Incident investigator](role-bench/incident-investigator/cases) |
+
 ## Layout
 
 ```

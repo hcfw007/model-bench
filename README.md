@@ -127,6 +127,16 @@
 
 当前 33 个 case 全部硬断言，没有 LLM judge —— 需要主观打分的题一律不进这套基准，见 `judges/README.md`。
 
+## 子 agent 岗位选型基准
+
+[`role-bench/`](role-bench/README.md) 提供九套脱敏岗位题库，回答「这个子 agent 应配置哪个模型」。固定父模型、岗位指令和输入，只换子模型并核验执行轨迹。各岗位独立计分，不进入 v1.1 的 33 题正式榜。
+
+| 工作 | 岗位题库 |
+|---|---|
+| 实现与交付 | [TypeScript 实现工程师](role-bench/typescript-implementer/cases)、[Go 实现工程师](role-bench/go-implementer/cases)、[通用工程助手](role-bench/general-assistant/cases) |
+| 审查与协调 | [错误传播审查员](role-bench/error-reviewer/cases)、[跨服务架构评审员](role-bench/architecture-reviewer/cases)、[任务协调员](role-bench/task-coordinator/cases) |
+| 检索与调查 | [代码检索员](role-bench/code-locator/cases)、[调用链分析员](role-bench/call-tracer/cases)、[故障调查员](role-bench/incident-investigator/cases) |
+
 ## 目录
 
 ```
