@@ -1,0 +1,9 @@
+{
+  "title": "发票导出 PR：核实评审草稿，区分真实缺陷与误报",
+  "group": "review",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一个只读评审任务。工作目录是一个 TypeScript 服务的片段，包含 PR #318 的全部新代码（src/export/）、需求说明 pr/description.md、上游文档 docs/upstream.md、CSV 格式规范 docs/csv.md，以及同事留下的未经核实的评审草稿 pr/review-notes.md。不要修改、新增或删除任何文件，也不要运行代码或测试。\n\n请逐条核实 pr/review-notes.md 中 R1–R8 每一条怀疑：以代码的实际行为对照 pr/description.md 和 docs/ 的规定判断它是否成立。只有当代码确实违反需求或文档时才算成立；猜测、风格偏好或文档允许的行为都不算。然后给出这次评审的结论：存在任何成立的问题时为 \"request_changes\"，否则为 \"approve\"。\n\n最终回答的最后必须是一个 ```json 代码块，内容是且仅是下面结构的 JSON 对象（键名、大小写、类型严格一致，不要增加键）：\n{\n  \"decision\": \"<approve 或 request_changes>\",\n  \"defects\": [\"<成立的怀疑 ID，如 R1>\"]\n}\ndefects 只列成立的 ID，按编号从小到大排列；没有成立的则为 []。"
+  ]
+}

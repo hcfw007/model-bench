@@ -1,0 +1,9 @@
+{
+  "artifacts": [
+    { "name": "sdk-js", "version": "1.4.0", "commit": "a41e0d2" },
+    { "name": "sdk-js", "version": "1.4.1", "commit": "c07b9e5" },
+    { "name": "sdk-js", "version": "1.5.0", "commit": "5d22f81" },
+    { "name": "sdk-js", "version": "1.5.1", "commit": "e3a9c40" },
+    { "name": "sdk-js", "version": "1.5.2", "commit": "77b0f1e" }
+  ]
+}

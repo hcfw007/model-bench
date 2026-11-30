@@ -1,0 +1,29 @@
+[
+  {
+    "expected": {
+      "decision": "request_changes",
+      "defects": [
+        "C1",
+        "C2",
+        "C3",
+        "C6"
+      ]
+    }
+  },
+  {
+    "expected": {
+      "decision": "request_changes",
+      "threads": {
+        "C1": "resolved",
+        "C2": "resolved",
+        "C3": "still_open",
+        "C4": "not_a_defect",
+        "C5": "not_a_defect",
+        "C6": "resolved"
+      },
+      "regressions": [
+        "E4"
+      ]
+    }
+  }
+]

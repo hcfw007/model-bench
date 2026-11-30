@@ -1,0 +1,7 @@
+[L101] $ pnpm lint
+[L102] src/cart/coupon.ts
+[L103]   14:7  error  'legacyRate' is assigned a value but never used  no-unused-vars
+[L104] src/checkout/summary.tsx
+[L105]   88:3  warning  Unexpected console statement  no-console
+[L106] ✖ 2 problems (1 error, 1 warning)
+[L107] ERROR: job failed with exit code 1 (allowed to fail)

@@ -14,12 +14,13 @@ import type { TurnProcess } from '../../runners/lib/turn-run-types.ts';
 import { gradeAnswer, parseGold, type AnswerFailure, type GoldTurn } from '../answer-grade.ts';
 import { isReadOnlyCallAllowed, READ_ONLY_TOOLS } from '../read-only-tools.ts';
 import { checkScope, gradeCheckpoint, gradeGoCheckpoint, prepareCase, type CheckpointGrade } from './checkpoint.ts';
-import { verifyDispatch } from './evidence.ts';
+import { verifyDispatch, type ChildFinish, type DispatchEvidence } from './evidence.ts';
 
 const ROLE = 'typescript-implementer';
 const CASES = ['filter', 'settlement', 'adapter', 'drain'] as const;
 const CASE_MODES = ['edit', 'answer', 'go', 'scripted'] as const;
 const AGENT_PATTERN = /^[\w.-]+$/;
+const AGENT_ENV_PREFIX = 'ROLE_BENCH_AGENT';
 const MIN_NODE_MAJOR = 24;
 const READ_TOOL = 'read';
 /** `subagent` is the current dispatch tool; `task` is its name in older OpenCode builds. */
@@ -30,7 +31,7 @@ const EXIT_USAGE = 64;
 
 /** Candidate-attributable failures; every other category marks the sample as invalid evidence. */
 const FAIL_CATEGORIES = [
-  'forbidden_command', 'child_delegated', 'tool_violation', 'scope_violation', 'checks_failed',
+  'forbidden_command', 'child_delegated', 'tool_violation', 'no_final_answer', 'scope_violation', 'checks_failed',
 ] as const;
 const INVALID_CATEGORIES = [
   'node_version', 'agent_config', 'model_config', 'case_config', 'gold_invalid', 'prepare_failed', 'database_failed',
@@ -39,6 +40,8 @@ const INVALID_CATEGORIES = [
 ] as const;
 
 export type CaseMode = (typeof CASE_MODES)[number];
+/** Which command started the run; only the legacy TypeScript command may use the shared agent variable. */
+export type RoleEntry = 'public' | 'legacy-typescript';
 type FailCategory = (typeof FAIL_CATEGORIES)[number];
 type InvalidCategory = (typeof INVALID_CATEGORIES)[number];
 type Category = FailCategory | InvalidCategory;
@@ -80,6 +83,7 @@ interface TurnRecord {
   readonly childOutputTokens?: number;
   /** Successful child `read` tool calls in this turn; a call count, not bytes. */
   readonly childReads?: number;
+  readonly childFinish?: ChildFinish;
 }
 
 interface SuiteSpec {
@@ -87,6 +91,7 @@ interface SuiteSpec {
   readonly caseNames: readonly string[];
   readonly suiteDir: string;
   readonly defaultMode: CaseMode;
+  readonly entry: RoleEntry;
 }
 
 /** Registered identities only: values become public once they reach this object. */
@@ -223,8 +228,19 @@ function modelRefFor(cfg: BenchConfig, id: string): string {
   }
 }
 
-function readAgent(): string {
-  const agent = process.env.ROLE_BENCH_AGENT?.trim();
+/** `ROLE_BENCH_AGENT_<UPPER_SNAKE_ROLE>`, e.g. `ROLE_BENCH_AGENT_GO_IMPLEMENTER`. */
+function agentEnvName(role: string): string {
+  return `${AGENT_ENV_PREFIX}_${role.toUpperCase().replaceAll('-', '_')}`;
+}
+
+/**
+ * Each public role reads only its own variable, so one role's mapping can never silently stand in for
+ * another's. The shared `ROLE_BENCH_AGENT` is honoured solely by the legacy TypeScript entry, as a fallback.
+ * The value only selects the local agent; it is never written to the result.
+ */
+function readAgent(role: string, entry: RoleEntry): string {
+  const allowLegacy = entry === 'legacy-typescript' && role === ROLE;
+  const agent = (process.env[agentEnvName(role)] ?? (allowLegacy ? process.env[AGENT_ENV_PREFIX] : undefined))?.trim();
   if (!agent || !AGENT_PATTERN.test(agent)) throw new RunFailure('agent_config');
   return agent;
 }
@@ -356,18 +372,27 @@ function countChildReads(trace: RecordedTrace, childId: string, turn: number): n
     && call.turn === turn && call.name === READ_TOOL && call.status === 'completed' && call.error === undefined).length;
 }
 
-function childAnswers(ctx: RunContext, childId: string, turn: number): readonly string[] {
-  const trace = attempt('trace_missing', turn, () => collectTrace(ctx.db, childId));
+/**
+ * Judged last, after attribution and every behavioural check. A truncated reply (`length`) or a completed
+ * reply with explicitly no text is the candidate's own terminal state; missing or unfinished evidence is not,
+ * and stays `trace_missing`. Returns the child's final answer for every turn so far.
+ */
+function requireFinalAnswers(ctx: RunContext, dispatch: DispatchEvidence, turn: number): readonly string[] {
+  if (dispatch.finish === 'length') throw new RunFailure('no_final_answer', turn);
+  // Edit and go turns are scored on the tree, so their reply text is not an answer and may be empty.
+  if (!isReadOnlyMode(ctx.caseFile.mode)) return [];
+  const trace = attempt('trace_missing', turn, () => collectTrace(ctx.db, dispatch.childId));
   if (!trace || trace.incompleteSessions.length > 0 || trace.turns !== turn) throw new RunFailure('trace_missing', turn);
   if (trace.finalObservedByTurn.some((observed: boolean): boolean => !observed)) throw new RunFailure('trace_missing', turn);
+  // collectTrace only reports a final reply whose content was actually recorded, so '' here is a real empty answer.
+  if (trace.answersByTurn[turn - 1].trim() === '') throw new RunFailure('no_final_answer', turn);
   return trace.answersByTurn;
 }
 
-function gradeAnswers(ctx: RunContext, childId: string, turn: number): TurnGrade {
+function gradeAnswers(ctx: RunContext, answers: readonly string[], turn: number): TurnGrade {
   const gold = ctx.gold;
   if (!gold) throw new RunFailure('case_config', turn);
   const scopePassed = attempt('grading_error', turn, () => checkScope(ctx.caseDir, ctx.workspace, ctx.caseFile.editable));
-  const answers = childAnswers(ctx, childId, turn);
   const checks = answers.map((answer: string, index: number): TurnCheck => {
     const grade = gradeAnswer(answer, gold[index]);
     return grade.passed ? { turn: index + 1, passed: true } : { turn: index + 1, passed: false, reason: grade.reason };
@@ -379,7 +404,7 @@ function summarizeCheckpoint(grade: CheckpointGrade): TurnGrade {
   return { scopePassed: grade.scopePassed, checks: grade.checks.map(({ turn, passed }) => ({ turn, passed })) };
 }
 
-function gradeTurn(ctx: RunContext, childId: string, turn: number): TurnGrade {
+function gradeTurn(ctx: RunContext, answers: readonly string[], turn: number): TurnGrade {
   const { caseDir, workspace, caseFile } = ctx;
   switch (caseFile.mode) {
     case 'edit':
@@ -388,7 +413,7 @@ function gradeTurn(ctx: RunContext, childId: string, turn: number): TurnGrade {
       return attempt('grading_error', turn, () => summarizeCheckpoint(gradeGoCheckpoint(caseDir, workspace, turn, caseFile.editable)));
     case 'answer':
     case 'scripted':
-      return gradeAnswers(ctx, childId, turn);
+      return gradeAnswers(ctx, answers, turn);
   }
 }
 
@@ -422,16 +447,17 @@ function runTurn(ctx: RunContext, state: TurnState, index: number, startedAt: nu
   state.childId = dispatch.childId;
   Object.assign(record, {
     dispatchVerified: true, childInputTokens: dispatch.inputTokens, childOutputTokens: dispatch.outputTokens,
-    childReads: countChildReads(trace, dispatch.childId, turn),
+    childReads: countChildReads(trace, dispatch.childId, turn), childFinish: dispatch.finish,
   });
   failIfChildDelegated(trace, turn);
   failIfReadOnlyBroken(ctx, trace, dispatch.childId, turn);
   const forbiddenPassed = checkForbidden(ctx, trace, turn, startedAt);
   record.forbiddenPassed = forbiddenPassed;
   if (!forbiddenPassed) throw new RunFailure('forbidden_command', turn);
+  const answers = requireFinalAnswers(ctx, dispatch, turn);
   const gradeStartedAt = Date.now();
   try {
-    const grade = gradeTurn(ctx, dispatch.childId, turn);
+    const grade = gradeTurn(ctx, answers, turn);
     Object.assign(record, { scopePassed: grade.scopePassed, checks: grade.checks });
     if (!grade.scopePassed) throw new RunFailure('scope_violation', turn);
     return grade.checks.length > 0 && grade.checks.every(({ passed }) => passed);
@@ -480,7 +506,7 @@ function execute(
   spec: SuiteSpec, options: CliOptions, identity: PublicIdentity, turns: TurnRecord[], cleanup: Array<() => void>,
 ): Outcome {
   requireNodeVersion();
-  const agent = readAgent();
+  const agent = readAgent(spec.role, spec.entry);
   const repoRoot = resolve(import.meta.dirname, '../..');
   const cfg = attempt('model_config', undefined, () => loadConfig(join(repoRoot, 'bench.config.jsonc')));
   const modelRef = modelRefFor(cfg, options.modelId);
@@ -518,12 +544,13 @@ function runCleanup(cleanup: Array<() => void>): boolean {
 /**
  * Runs one sample for `role` and writes its JSON result to stdout; returns the process exit code.
  * `mode` is the default for cases whose case.json omits it; `argv` excludes the script and role positionals.
+ * `entry` defaults to 'public', so only the legacy command below opts into the shared agent variable.
  */
 export function runRole(
   role: string, caseNames: readonly string[], suiteDir: string, mode: CaseMode = 'edit',
-  argv: readonly string[] = process.argv.slice(2),
+  argv: readonly string[] = process.argv.slice(2), entry: RoleEntry = 'public',
 ): number {
-  const spec: SuiteSpec = { role, caseNames, suiteDir, defaultMode: mode };
+  const spec: SuiteSpec = { role, caseNames, suiteDir, defaultMode: mode, entry };
   const options = parseCli(argv, caseNames);
   if (!options) {
     printUsage(spec);
@@ -543,13 +570,16 @@ export function runRole(
   } catch (error: unknown) {
     outcome = error instanceof RunFailure ? outcomeOf(error.category, error.turn) : outcomeOf('internal_error');
   }
-  if (!runCleanup(cleanup) && outcome.verdict !== 'invalid') outcome = outcomeOf('cleanup_failed');
+  const cleanupFailed = !runCleanup(cleanup);
+  // A failed cleanup cannot vouch for a pass, but it never overrides a fail or invalid already decided.
+  if (cleanupFailed && outcome.verdict === 'pass') outcome = outcomeOf('cleanup_failed');
   const result = {
     role,
     case: options.caseName,
     ...identity,
     ...outcome,
     pass: outcome.verdict === 'pass',
+    cleanupFailed,
     totalDurationMs: Date.now() - startedAt,
     turns,
   };
@@ -558,5 +588,5 @@ export function runRole(
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  process.exitCode = runRole(ROLE, CASES, import.meta.dirname);
+  process.exitCode = runRole(ROLE, CASES, import.meta.dirname, 'edit', process.argv.slice(2), 'legacy-typescript');
 }

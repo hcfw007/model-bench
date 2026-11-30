@@ -1,0 +1,7 @@
+{
+  "name": "legacy-gateway",
+  "version": "3.0.7",
+  "dependencies": {
+    "@acme/proto": "1.9.0"
+  }
+}

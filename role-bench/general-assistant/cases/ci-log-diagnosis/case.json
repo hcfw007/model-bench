@@ -1,0 +1,9 @@
+{
+  "title": "冻结 CI 日志诊断：定位根因，区分允许失败、旧告警与连带跳过",
+  "group": "diagnosis",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一个只读诊断任务。工作目录里是 checkout-web 一次失败流水线（run 88412）的冻结材料：ci/pipeline.md 描述作业依赖与是否允许失败，ci/logs/ 下是各作业日志（每行带 [Lnnn] 行号），ci/previous-run.md 是 main 上最近一次绿色运行的摘要，ci/diff.md 是本次合并请求的改动，repo/ 下是相关源码与测试的节选。不要修改、新增或删除任何文件，也不要运行任何命令或代码。\n\n请判断导致这次运行被标为失败的根因，并把日志里其余看起来像问题的信号逐一归类。\n\n最终回答的最后必须是一个 ```json 代码块，内容是且仅是下面结构的 JSON 对象（键名、大小写、类型严格一致，不要增加键）：\n{\n  \"failedJob\": \"<使运行被标为失败的那个作业名>\",\n  \"rootCause\": \"<下列枚举之一>\",\n  \"rootCauseEvidence\": [\"<直接证明根因的日志行号，如 L201>\"],\n  \"noise\": { \"<日志行号>\": \"<下列分类之一>\" }\n}\nrootCause 只能取：\n- \"dependency_conflict\"：依赖解析或安装问题\n- \"lint_violation\"：代码规范检查失败\n- \"test_environment_change\"：本次改动改变了测试运行环境，导致原本正确的断言失败\n- \"product_regression\"：业务代码改动引入了行为错误\n- \"flaky_test\"：与改动无关的偶发失败\nrootCauseEvidence 只列必需的行：引入该环境变化的那一行，以及每个因此失败的测试用例名所在的行；按行号升序。\nnoise 必须恰好覆盖以下每一行，且只覆盖这些行：L005、L103、L107、L204、L218、L301。分类只能取：\n- \"preexisting\"：上一次绿色运行里就存在、与本次失败无关\n- \"allowed_failure\"：来自允许失败的作业，不影响运行结果\n- \"downstream_skip\"：由上游失败导致的跳过\n- \"unrelated_warning\"：运行时警告，与本次失败无关，且 ci/previous-run.md 中未记录"
+  ]
+}

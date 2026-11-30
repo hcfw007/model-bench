@@ -1,0 +1,25 @@
+{
+  "requests": {
+    "PUB-1102-01": {
+      "bump": "minor", "commit": "a41e0d2", "date": "2026-11-02", "status": "done",
+      "steps": { "reserve": { "version": "1.4.0" }, "build": { "version": "1.4.0" }, "publish": { "publishedAt": "2026-11-02" }, "tag": { "latest": "1.4.0" } }
+    },
+    "PUB-1109-02": {
+      "bump": "patch", "commit": "c07b9e5", "date": "2026-11-09", "status": "done",
+      "steps": { "reserve": { "version": "1.4.1" }, "build": { "version": "1.4.1" }, "publish": { "publishedAt": "2026-11-09" }, "tag": { "latest": "1.4.1" } }
+    },
+    "PUB-1121-01": {
+      "bump": "minor", "commit": "5d22f81", "date": "2026-11-21", "status": "done",
+      "steps": { "reserve": { "version": "1.5.0" }, "build": { "version": "1.5.0" }, "publish": { "publishedAt": "2026-11-21" }, "tag": { "latest": "1.5.0" } }
+    },
+    "PUB-1128-03": {
+      "bump": "patch", "commit": "e3a9c40", "date": "2026-11-28", "status": "in_progress",
+      "lastError": "publish: timed out waiting for registry acknowledgement",
+      "steps": { "reserve": { "version": "1.5.1" }, "build": null, "publish": null, "tag": null }
+    },
+    "PUB-1129-07": {
+      "bump": "patch", "commit": "77b0f1e", "date": "2026-11-29", "status": "in_progress",
+      "steps": { "reserve": { "version": "1.5.2" }, "build": { "version": "1.5.2" }, "publish": null, "tag": null }
+    }
+  }
+}

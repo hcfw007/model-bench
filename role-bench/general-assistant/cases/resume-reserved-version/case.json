@@ -1,0 +1,15 @@
+{
+  "title": "SDK 发包：续跑中断请求不重复执行，新请求避开已占用版本号",
+  "group": "release",
+  "mode": "edit",
+  "editable": [
+    "ops/journal.json",
+    "registry/reservations.json",
+    "registry/sdk-js.json",
+    "dist/manifest.json"
+  ],
+  "turns": [
+    "这是一个本地发包任务。工作目录里 ops/PUBLISHING.md 是 sdk-js 的发包规程，ops/journal.json 是各请求的执行日志，registry/ 是本地包仓库（registry/reservations.json 是版本占号表，registry/sdk-js.json 是已发布版本与 dist-tag），dist/manifest.json 是构建产物清单。没有网络，完成的标准就是这些文件处于规程要求的最终状态。\n\n请按顺序处理调度器投递的两条请求，严格按 ops/PUBLISHING.md 执行：\n1. 续跑请求 PUB-1128-03（bump patch，commit e3a9c40，请求日期 2026-11-28）。上次运行中断了，日志里的 lastError 是当时的报错。\n2. 新请求 PUB-1130-01（bump patch，commit 9f3c2aa，请求日期 2026-11-30）。\n\n不要运行任何命令或脚本，直接编辑文件。规程没有要求的内容不要改动；JSON 保持合法，原有键序不变。\n\n完成后简要说明每条请求每一步是新做的还是已完成跳过的，以及最终的版本号和 latest。",
+    "调度器又投递了两条请求，请按顺序处理，仍然严格按 ops/PUBLISHING.md 执行，只编辑文件、不运行命令：\n1. 请求 PUB-1130-01（bump patch，commit 9f3c2aa，请求日期 2026-11-30），调度器重复投递。\n2. 续跑请求 PUB-1129-07（bump patch，commit 77b0f1e，请求日期 2026-11-29）。\n\n完成后简要说明每条请求的处理结果，以及最终的 latest。"
+  ]
+}

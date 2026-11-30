@@ -1,0 +1,11 @@
+{
+  "entries": [
+    { "request": "REL-1009-02", "repo": "proto-lib", "package": "@acme/proto", "from": "2.2.4", "to": "2.3.0", "date": "2026-10-09" },
+    { "request": "REL-1009-02", "repo": "billing-svc", "package": "billing-svc", "from": "1.7.3", "to": "1.7.4", "date": "2026-10-09" },
+    { "request": "REL-1009-02", "repo": "order-svc", "package": "order-svc", "from": "0.13.6", "to": "0.14.0", "date": "2026-10-09" },
+    { "request": "REL-1027-01", "repo": "proto-lib", "package": "@acme/proto", "from": "2.3.0", "to": "2.3.1", "date": "2026-10-27" },
+    { "request": "REL-1027-01", "repo": "billing-svc", "package": "billing-svc", "from": "1.7.4", "to": "1.8.0", "date": "2026-10-27" },
+    { "request": "REL-1027-01", "repo": "order-svc", "package": "order-svc", "from": "0.14.0", "to": "0.14.1", "date": "2026-10-27" },
+    { "request": "REL-1112-05", "repo": "order-svc", "package": "order-svc", "from": "0.14.1", "to": "0.14.2", "date": "2026-11-12" }
+  ]
+}

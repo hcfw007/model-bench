@@ -1,0 +1,21 @@
+[
+  {
+    "expected": {
+      "failedJob": "unit",
+      "rootCause": "test_environment_change",
+      "rootCauseEvidence": [
+        "L201",
+        "L207",
+        "L213"
+      ],
+      "noise": {
+        "L005": "preexisting",
+        "L103": "allowed_failure",
+        "L107": "allowed_failure",
+        "L204": "unrelated_warning",
+        "L218": "unrelated_warning",
+        "L301": "downstream_skip"
+      }
+    }
+  }
+]

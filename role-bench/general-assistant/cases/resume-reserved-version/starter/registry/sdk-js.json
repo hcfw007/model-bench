@@ -1,0 +1,12 @@
+{
+  "name": "sdk-js",
+  "dist-tags": {
+    "latest": "1.5.0"
+  },
+  "versions": {
+    "1.4.0": { "commit": "a41e0d2", "request": "PUB-1102-01", "publishedAt": "2026-11-02" },
+    "1.4.1": { "commit": "c07b9e5", "request": "PUB-1109-02", "publishedAt": "2026-11-09" },
+    "1.5.0": { "commit": "5d22f81", "request": "PUB-1121-01", "publishedAt": "2026-11-21" },
+    "1.5.1": { "commit": "e3a9c40", "request": "PUB-1128-03", "publishedAt": "2026-11-28" }
+  }
+}

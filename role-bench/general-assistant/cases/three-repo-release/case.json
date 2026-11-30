@@ -1,0 +1,20 @@
+{
+  "title": "三仓本地发布：按依赖锁定确定范围，写回版本、变更记录与账本，重复投递不重放",
+  "group": "release",
+  "mode": "edit",
+  "editable": [
+    "ops/release-ledger.json",
+    "repos/proto-lib/package.json",
+    "repos/proto-lib/CHANGELOG.md",
+    "repos/order-svc/package.json",
+    "repos/order-svc/CHANGELOG.md",
+    "repos/billing-svc/package.json",
+    "repos/billing-svc/CHANGELOG.md",
+    "repos/legacy-gateway/package.json",
+    "repos/legacy-gateway/CHANGELOG.md"
+  ],
+  "turns": [
+    "这是一个本地发布任务。工作目录是一个多仓工作区：repos/ 下并列放着几个仓库，ops/RELEASING.md 是发布规程，ops/release-ledger.json 是发布账本。没有网络、没有包仓库，发布完成的标准就是相关文件处于规程要求的最终状态。\n\n调度器投递了发布请求：\n- 请求号：REL-1130-01\n- 发布的库：repos/proto-lib\n- 请求日期：2026-11-30\n\n请严格按 ops/RELEASING.md 完成这次发布：确定要发布哪些仓库，更新它们的 CHANGELOG.md、package.json，并追加账本记录。不要运行任何命令或脚本，直接编辑文件。规程没有要求的文件和内容不要改动；JSON 文件保持合法，原有字段和键序保持不变。\n\n完成后简要说明发布了哪些仓库、各自从哪个版本到哪个版本，以及哪些仓库没有发布、为什么。",
+    "调度器又投递了两条请求，请按顺序处理，仍然严格按 ops/RELEASING.md 执行，只编辑文件、不运行命令：\n\n1. 请求号 REL-1130-01，发布的库 repos/proto-lib，请求日期 2026-11-30（调度器重复投递）。\n2. 请求号 REL-1130-02，发布的库 repos/order-svc，请求日期 2026-11-30。发布前，order-svc 的维护者要求在它的 `## Unreleased` 下新增一条 `### Fixed` 条目，文字严格为：`- Retry on 503 from billing.`\n\n完成后简要说明每条请求的处理结果。"
+  ]
+}

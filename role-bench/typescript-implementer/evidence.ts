@@ -3,10 +3,14 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { RecordedToolCall, RecordedTrace } from '../../runners/lib/trace.ts';
 import { numberValue, parseRecord, record } from '../../runners/lib/trace-events.ts';
 
+/** How the candidate's final reply of the current turn ended; anything else is rejected as invalid evidence. */
+export type ChildFinish = 'stop' | 'length';
+
 export interface DispatchEvidence {
   readonly childId: string;
   readonly inputTokens: number;
   readonly outputTokens: number;
+  readonly finish: ChildFinish;
 }
 
 interface ModelIdentity {
@@ -142,7 +146,7 @@ function verifyChildRole(child: ChildSession, messages: readonly ChildMessage[],
 /** Platform prefix prepended to the first prompt of a freshly spawned subagent. */
 const SPAWN_PREAMBLE = 'You are a subagent spawned by another session.';
 
-function verifyChildTurns(messages: readonly ChildMessage[], turn: number, task: string): void {
+function verifyChildTurns(messages: readonly ChildMessage[], turn: number, task: string): ChildFinish {
   const requests = messages.flatMap((message: ChildMessage, index: number): number[] => message.type === 'user' ? [index] : []);
   if (requests.length !== turn) reject(`child has ${requests.length} user turns, expected ${turn}`);
   const text = messages[requests[turn - 1]].data?.text;
@@ -152,18 +156,24 @@ function verifyChildTurns(messages: readonly ChildMessage[], turn: number, task:
   const delivered = received === expected
     || (turn === 1 && received.startsWith(SPAWN_PREAMBLE) && normalizeText(received.slice(SPAWN_PREAMBLE.length)) === expected);
   if (!delivered) reject('child did not receive the task verbatim');
-  verifyChildFinished(messages.slice(requests[turn - 1] + 1));
+  return readChildFinish(messages.slice(requests[turn - 1] + 1));
 }
 
-/** A finished run ends with idle:succeeded after a completed, error-free assistant stop. */
-function verifyChildFinished(segment: readonly ChildMessage[]): void {
+/**
+ * A finished run ends with idle:succeeded after a completed, error-free assistant reply. Only `stop` and
+ * `length` are verifiable terminal states the candidate owns; a provider error, missing idle or any other
+ * finish reason cannot be attributed and stays invalid. The caller decides what `length` means for scoring.
+ */
+function readChildFinish(segment: readonly ChildMessage[]): ChildFinish {
   const last = segment.at(-1);
   if (last?.type !== 'idle' || last.data?.outcome !== 'succeeded') reject('child did not finish the current turn successfully');
   const reply = segment.findLast((message: ChildMessage): boolean => message.type === 'assistant');
   const data = reply?.data;
   if (!data) reject('child has no final reply in the current turn');
-  if (data.finish !== 'stop' || data.error !== undefined) reject('child final reply is not a clean stop');
+  if (data.error !== undefined) reject('child final reply carries a provider error');
   if (numberValue(record(data.time)?.completed) === undefined) reject('child final reply is not completed');
+  if (data.finish !== 'stop' && data.finish !== 'length') reject('child final reply has an unattributable finish reason');
+  return data.finish;
 }
 
 export interface DispatchExpectation {
@@ -201,6 +211,6 @@ export function verifyDispatch(
 
   const messages = readSessionMessages(db, child.id);
   verifyChildRole(child, messages, agent, model);
-  verifyChildTurns(messages, turn, task);
-  return { childId: child.id, inputTokens: child.tokens_input, outputTokens: child.tokens_output };
+  const finish = verifyChildTurns(messages, turn, task);
+  return { childId: child.id, inputTokens: child.tokens_input, outputTokens: child.tokens_output, finish };
 }

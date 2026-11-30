@@ -1,0 +1,9 @@
+[L001] $ node --version
+[L002] v22.11.0
+[L003] $ pnpm install --frozen-lockfile
+[L004] Lockfile is up to date, resolution step is skipped
+[L005]  WARN  Issues with peer dependencies found
+[L006] └─┬ @acme/ui 3.2.0
+[L007]   └── ✕ unmet peer react-dom@^17: found 18.3.1
+[L008] Packages: +1184
+[L009] Done in 43.2s

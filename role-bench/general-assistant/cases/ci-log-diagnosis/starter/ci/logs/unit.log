@@ -1,0 +1,20 @@
+[L201] $ TZ=Pacific/Auckland pnpm test --runInBand
+[L202] PASS src/cart/coupon.spec.ts
+[L203] PASS src/cart/totals.spec.ts
+[L204] (node:2817) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 listeners added to [Bus]
+[L205] PASS src/checkout/summary.spec.tsx
+[L206] FAIL src/checkout/delivery-window.spec.ts
+[L207]   ● delivery window › rolls the cutoff day only for orders placed after 18:00 shop time
+[L208]     expect(received).toBe(expected)
+[L209]     Expected: "Tue 1 Dec"
+[L210]     Received: "Wed 2 Dec"
+[L211]       at Object.<anonymous> (src/checkout/delivery-window.spec.ts:41:32)
+[L212] FAIL src/checkout/delivery-window.spec.ts
+[L213]   ● delivery window › formats the window end in the shop's timezone
+[L214]     Expected: "18:00"
+[L215]     Received: "07:00"
+[L216]       at Object.<anonymous> (src/checkout/delivery-window.spec.ts:58:30)
+[L217] PASS src/orders/history.spec.ts
+[L218] (node:2817) ExperimentalWarning: VM Modules is an experimental feature
+[L219] Tests: 2 failed, 610 passed, 612 total
+[L220] ERROR: job failed with exit code 1

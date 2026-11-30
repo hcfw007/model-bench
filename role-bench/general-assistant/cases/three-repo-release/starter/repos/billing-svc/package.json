@@ -1,0 +1,7 @@
+{
+  "name": "billing-svc",
+  "version": "1.8.0",
+  "dependencies": {
+    "@acme/proto": "2.3.1"
+  }
+}
