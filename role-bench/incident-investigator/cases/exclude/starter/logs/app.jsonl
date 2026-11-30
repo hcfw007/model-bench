@@ -1,0 +1,21 @@
+{"ts":"2026-11-05T02:58:01Z","job":"job-799","msg":"sync-prices start scope region=r2 dry_run=false"}
+{"ts":"2026-11-05T02:58:02Z","job":"job-799","msg":"db session opened conn=conn-09 user=syncer target=primary"}
+{"ts":"2026-11-05T02:59:40Z","job":"job-799","msg":"sync-prices done updated=412"}
+{"ts":"2026-11-05T02:59:41Z","job":"job-799","msg":"db session closed conn=conn-09"}
+{"ts":"2026-11-05T02:59:58Z","job":"job-803","msg":"cache-warm start scope region=r2"}
+{"ts":"2026-11-05T02:59:58Z","job":"job-803","msg":"db session opened conn=conn-21 user=reader target=replica"}
+{"ts":"2026-11-05T03:00:03Z","job":"job-801","msg":"sync-prices start scope region=r1 dry_run=false"}
+{"ts":"2026-11-05T03:00:03Z","job":"job-801","msg":"db session opened conn=conn-11 user=syncer target=primary"}
+{"ts":"2026-11-05T03:00:05Z","job":"job-802","msg":"sync-prices start scope region=r2 dry_run=true"}
+{"ts":"2026-11-05T03:00:05Z","job":"job-802","msg":"db session opened conn=conn-14 user=syncer target=primary"}
+{"ts":"2026-11-05T03:00:09Z","job":"job-804","msg":"import-csv start file=batch_1105.csv"}
+{"ts":"2026-11-05T03:00:10Z","job":"job-804","msg":"db session opened conn=conn-17 user=importer target=primary"}
+{"ts":"2026-11-05T03:00:11Z","job":"job-804","msg":"column 'price' not found in header, using default 0"}
+{"ts":"2026-11-05T03:00:38Z","job":"job-802","msg":"dry run: computed 398 changes, nothing written"}
+{"ts":"2026-11-05T03:00:40Z","job":"job-802","msg":"db session closed conn=conn-14"}
+{"ts":"2026-11-05T03:00:49Z","job":"job-804","msg":"import-csv done upserted=386"}
+{"ts":"2026-11-05T03:00:50Z","job":"job-801","msg":"sync-prices done updated=377"}
+{"ts":"2026-11-05T03:00:51Z","job":"job-801","msg":"db session closed conn=conn-11"}
+{"ts":"2026-11-05T03:00:52Z","job":"job-804","msg":"db session closed conn=conn-17"}
+{"ts":"2026-11-05T03:01:30Z","job":"job-803","msg":"cache-warm done keys=9120"}
+{"ts":"2026-11-05T03:01:31Z","job":"job-803","msg":"db session closed conn=conn-21"}

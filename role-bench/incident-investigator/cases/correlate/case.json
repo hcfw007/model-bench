@@ -1,0 +1,8 @@
+{
+  "title": "关联日志、状态与指标定位卡住任务的根因",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "你在排查一次线上故障。工作目录里有三类合成材料：logs/app.jsonl（应用日志）、state/jobs.json（任务与租约状态快照）、metrics/node.csv（按分钟的节点指标，oom_kills_total 与 process_restarts_total 为累计计数）。时间均为 UTC。只读材料，不要修改任何文件。\n\n现象：导出队列里一个任务从 10 点左右开始一直处于 running，后续任务在同一节点上无法接手它。请把日志、状态和指标关联起来判断原因。\n\n只输出一个 JSON 对象，不要代码块、不要解释文字，字段与取值严格如下：\n{\n  \"job_id\": 卡住的任务 id,\n  \"node\": 所在节点,\n  \"root_cause\": \"oom_kill\" | \"db_timeout\" | \"deploy_restart\" | \"bad_input\" | \"network_partition\" 之一,\n  \"failure_minute\": 原进程被终止的那一分钟，格式 \"HH:MM\",\n  \"stuck_reason\": \"lease_not_released\" | \"retry_exhausted\" | \"queue_paused\" 之一,\n  \"lease_free_at\": 在无人干预时该任务最早可被接手的时间，ISO 8601 UTC，格式与材料中一致，如 \"2026-11-02T00:00:00Z\"\n}"
+  ]
+}

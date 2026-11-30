@@ -1,0 +1,20 @@
+[
+  {
+    "expected": {
+      "conclusion": "insufficient_evidence",
+      "candidates": [
+        "dependency_slow",
+        "local_process_stall"
+      ],
+      "excluded": [
+        "db_slow",
+        "network_loss",
+        "recent_deploy"
+      ],
+      "missing_evidence": [
+        "dependency_server_metrics",
+        "process_runtime_metrics"
+      ]
+    }
+  }
+]

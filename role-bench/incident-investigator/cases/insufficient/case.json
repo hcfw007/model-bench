@@ -1,0 +1,8 @@
+{
+  "title": "证据不足时给出两种仍成立的可能与区分所需的缺失证据",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "你在排查一次接口超时。工作目录里有合成材料：logs/app.jsonl（svc-orders 应用日志）、state/context.json（时间窗、发布记录与可用数据源说明）、metrics/node-e.csv 及 metrics/README.md（节点指标与采集说明）。时间均为 UTC。只读材料，不要修改任何文件。\n\n现象：14:20 至 14:27 之间 svc-orders 大量返回 504。请判断现有证据能否确定唯一根因；不能确定时，列出仍然成立的候选原因、可以排除的原因，以及要区分候选原因还缺哪些证据。\n\n只输出一个 JSON 对象，不要代码块、不要解释文字，字段与取值严格如下：\n{\n  \"conclusion\": \"confirmed\" | \"insufficient_evidence\",\n  \"candidates\": [ 仍然成立的原因 ],\n  \"excluded\": [ 可以排除的原因 ],\n  \"missing_evidence\": [ 缺失的证据 ]\n}\n原因只能取：\"db_slow\"（数据库慢）、\"dependency_slow\"（下游依赖本身处理慢）、\"local_process_stall\"（本进程停顿，如 GC 或 CPU 饱和，导致等待超时）、\"network_loss\"（网络丢包或重传）、\"recent_deploy\"（近期发布引入）。\n缺失证据只能取：\"dependency_server_metrics\"（下游依赖服务端自身的耗时指标或日志）、\"process_runtime_metrics\"（故障时段本进程的 CPU/堆/GC 指标）、\"network_metrics\"（故障时段网络指标）、\"db_metrics\"（数据库侧指标）、\"deploy_history\"（发布记录）。\n每个原因必须且只能出现在 candidates 或 excluded 之一；confirmed 时 candidates 恰好一个且 missing_evidence 为 []。三个数组各自按字符串升序排列。"
+  ]
+}

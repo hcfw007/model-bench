@@ -1,0 +1,10 @@
+{"ts":"2026-11-09T14:18:40Z","node":"node-e","level":"info","msg":"GET /orders/:id 200 dur=41ms db=6ms upstream=inventory:28ms"}
+{"ts":"2026-11-09T14:19:52Z","node":"node-e","level":"info","msg":"GET /orders/:id 200 dur=39ms db=5ms upstream=inventory:26ms"}
+{"ts":"2026-11-09T14:20:31Z","node":"node-e","level":"warn","msg":"GET /orders/:id 504 dur=2003ms db=7ms upstream=inventory:timeout(2000ms)"}
+{"ts":"2026-11-09T14:21:10Z","node":"node-e","level":"warn","msg":"GET /orders/:id 504 dur=2001ms db=5ms upstream=inventory:timeout(2000ms)"}
+{"ts":"2026-11-09T14:22:44Z","node":"node-e","level":"info","msg":"GET /orders/:id 200 dur=1720ms db=6ms upstream=inventory:1690ms"}
+{"ts":"2026-11-09T14:23:05Z","node":"node-e","level":"warn","msg":"GET /orders/:id 504 dur=2002ms db=8ms upstream=inventory:timeout(2000ms)"}
+{"ts":"2026-11-09T14:24:19Z","node":"node-e","level":"warn","msg":"GET /orders/:id 504 dur=2004ms db=6ms upstream=inventory:timeout(2000ms)"}
+{"ts":"2026-11-09T14:25:37Z","node":"node-e","level":"warn","msg":"GET /orders/:id 504 dur=2001ms db=5ms upstream=inventory:timeout(2000ms)"}
+{"ts":"2026-11-09T14:26:50Z","node":"node-e","level":"info","msg":"GET /orders/:id 200 dur=44ms db=6ms upstream=inventory:30ms"}
+{"ts":"2026-11-09T14:27:58Z","node":"node-e","level":"info","msg":"GET /orders/:id 200 dur=40ms db=5ms upstream=inventory:27ms"}

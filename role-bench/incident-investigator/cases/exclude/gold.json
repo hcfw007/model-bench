@@ -1,0 +1,25 @@
+[
+  {
+    "expected": {
+      "culprit": "job-804",
+      "excluded": [
+        {
+          "job_id": "job-799",
+          "reason": "outside_window"
+        },
+        {
+          "job_id": "job-801",
+          "reason": "scope_mismatch"
+        },
+        {
+          "job_id": "job-802",
+          "reason": "no_writes"
+        },
+        {
+          "job_id": "job-803",
+          "reason": "read_only"
+        }
+      ]
+    }
+  }
+]

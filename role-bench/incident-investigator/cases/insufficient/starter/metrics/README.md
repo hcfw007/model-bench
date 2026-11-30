@@ -1,0 +1,2 @@
+- `node-e.csv` 中 cpu_pct、heap_used_mb、gc_pause_ms_max 来自进程内 exporter，网络两列来自主机 agent，两者独立采集。
+- 空值表示该分钟没有采到样本，不代表数值为 0。

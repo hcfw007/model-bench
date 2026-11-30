@@ -1,0 +1,10 @@
+{
+  "snapshot_at": "2026-11-02T10:40:00Z",
+  "jobs": [
+    { "id": "job-4468", "status": "succeeded", "node": "node-a", "attempts": 1, "lease_owner_pid": null, "lease_expires_at": null, "updated_at": "2026-11-02T10:09:30Z" },
+    { "id": "job-4471", "status": "running", "node": "node-c", "attempts": 1, "lease_owner_pid": 8820, "lease_expires_at": "2026-11-02T12:03:40Z", "updated_at": "2026-11-02T10:12:48Z" },
+    { "id": "job-4473", "status": "succeeded", "node": "node-b", "attempts": 1, "lease_owner_pid": null, "lease_expires_at": null, "updated_at": "2026-11-02T10:08:55Z" },
+    { "id": "job-4479", "status": "succeeded", "node": "node-b", "attempts": 1, "lease_owner_pid": null, "lease_expires_at": null, "updated_at": "2026-11-02T10:35:44Z" }
+  ],
+  "queue": { "paused": false, "pending": 37 }
+}

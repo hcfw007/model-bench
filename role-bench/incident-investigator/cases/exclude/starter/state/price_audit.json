@@ -1,0 +1,13 @@
+{
+  "table": "price_list",
+  "filter": "region = 'r2' AND price = 0",
+  "total_rows": 386,
+  "sample": [
+    { "sku": "sku-10293", "region": "r2", "price": 0, "updated_at": "2026-11-05T03:00:12Z", "writer_conn": "conn-17" },
+    { "sku": "sku-10377", "region": "r2", "price": 0, "updated_at": "2026-11-05T03:00:19Z", "writer_conn": "conn-17" },
+    { "sku": "sku-11804", "region": "r2", "price": 0, "updated_at": "2026-11-05T03:00:33Z", "writer_conn": "conn-17" },
+    { "sku": "sku-12650", "region": "r2", "price": 0, "updated_at": "2026-11-05T03:00:48Z", "writer_conn": "conn-17" }
+  ],
+  "distinct_writer_conn": ["conn-17"],
+  "updated_at_range": ["2026-11-05T03:00:12Z", "2026-11-05T03:00:48Z"]
+}

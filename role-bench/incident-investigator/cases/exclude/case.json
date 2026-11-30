@@ -1,0 +1,8 @@
+{
+  "title": "同一时间窗多个任务并行，定位写坏数据的任务并逐一排除其他任务",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "你在排查一次数据事故。工作目录里有合成材料：logs/app.jsonl（各任务日志）、state/price_audit.json（异常行的审计快照）、metrics/db_writes.csv（按分钟、按库与账号统计的写入行数）。时间均为 UTC。只读材料，不要修改任何文件。\n\n现象：region r2 有一批商品价格被写成了 0。值班同学怀疑是同一时段跑的 r2 价格同步任务干的。请找出真正写坏数据的任务，并对日志中 02:58 至 03:02 之间有运行记录的其他每个任务给出排除理由。\n\n只输出一个 JSON 对象，不要代码块、不要解释文字，字段与取值严格如下：\n{\n  \"culprit\": 写坏数据的任务 id,\n  \"excluded\": [ { \"job_id\": 任务 id, \"reason\": 理由 } ]\n}\nreason 只能取以下之一：\n- \"outside_window\"：该任务的运行时段与异常写入时段不重叠\n- \"scope_mismatch\"：该任务只处理其他 region\n- \"no_writes\"：该任务本次运行声明不写入数据\n- \"read_only\"：该任务只连接只读副本\n每个被排除的任务只给一个理由；若多个理由都成立，取上面列表中靠前的那个。excluded 按 job_id 字符串升序排列，不包含 culprit。"
+  ]
+}

@@ -1,0 +1,8 @@
+minute,db_target,db_user,rows_written
+02:58,primary,syncer,231
+02:59,primary,syncer,181
+02:59,replica,reader,0
+03:00,primary,syncer,377
+03:00,primary,importer,386
+03:00,replica,reader,0
+03:01,replica,reader,0

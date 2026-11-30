@@ -1,0 +1,12 @@
+[
+  {
+    "expected": {
+      "job_id": "job-4471",
+      "node": "node-c",
+      "root_cause": "oom_kill",
+      "failure_minute": "10:13",
+      "stuck_reason": "lease_not_released",
+      "lease_free_at": "2026-11-02T12:03:40Z"
+    }
+  }
+]

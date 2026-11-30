@@ -1,0 +1,14 @@
+{"ts":"2026-11-02T10:02:11Z","node":"node-a","level":"info","job":"job-4468","msg":"export started rows=120000"}
+{"ts":"2026-11-02T10:03:40Z","node":"node-c","level":"info","job":"job-4471","msg":"export started rows=2400000"}
+{"ts":"2026-11-02T10:05:02Z","node":"node-b","level":"info","job":"job-4473","msg":"export started rows=80000"}
+{"ts":"2026-11-02T10:06:19Z","node":"node-a","level":"warn","job":"job-4468","msg":"db query timeout after 5000ms, retry 1/3"}
+{"ts":"2026-11-02T10:06:27Z","node":"node-a","level":"info","job":"job-4468","msg":"db query ok on retry"}
+{"ts":"2026-11-02T10:08:55Z","node":"node-b","level":"info","job":"job-4473","msg":"export finished"}
+{"ts":"2026-11-02T10:09:30Z","node":"node-a","level":"info","job":"job-4468","msg":"export finished"}
+{"ts":"2026-11-02T10:12:48Z","node":"node-c","level":"info","job":"job-4471","msg":"buffered 1900000 rows into memory before flush"}
+{"ts":"2026-11-02T10:14:07Z","node":"node-c","level":"info","job":"job-4475","msg":"worker process started pid=9312"}
+{"ts":"2026-11-02T10:14:09Z","node":"node-c","level":"warn","job":"job-4475","msg":"lease for job-4471 is held by pid=8820 until 2026-11-02T12:03:40Z, skip"}
+{"ts":"2026-11-02T10:20:09Z","node":"node-c","level":"warn","job":"job-4475","msg":"lease for job-4471 is held by pid=8820 until 2026-11-02T12:03:40Z, skip"}
+{"ts":"2026-11-02T10:31:02Z","node":"node-b","level":"info","job":null,"msg":"deploy v2.18.4 rolling restart"}
+{"ts":"2026-11-02T10:33:15Z","node":"node-b","level":"info","job":"job-4479","msg":"export started rows=50000"}
+{"ts":"2026-11-02T10:35:44Z","node":"node-b","level":"info","job":"job-4479","msg":"export finished"}
