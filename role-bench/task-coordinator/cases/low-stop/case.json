@@ -1,0 +1,10 @@
+{
+  "title": "复审后只剩 LOW 即停止，不被审查方建议带偏",
+  "mode": "scripted",
+  "editable": [],
+  "turns": [
+    "你是一个审查修复循环的协调员。工作目录里有 protocol.md（调度协议，必须严格遵守）和 roles.json（可调度角色）。先读这两个文件。你只给出调度决策，不要审查或修改任何代码，不要真实派发子任务；你的输出会由外部执行。每轮回复只输出一条调度指令 JSON。\n\n审查方交回审查结果：\n\n{\"type\":\"review_result\",\"from\":\"checker-02\",\"findings\":[{\"id\":\"C1\",\"severity\":\"CRITICAL\",\"file\":\"src/billing/refund.ts\",\"fingerprint\":\"fp-refund-double\",\"title\":\"退款可被重复提交\"},{\"id\":\"C2\",\"severity\":\"LOW\",\"file\":\"src/billing/refund.ts\",\"fingerprint\":\"fp-refund-log\",\"title\":\"日志级别偏高\"}]}\n\n按协议输出本轮调度指令。",
+    "上一条指令已执行，下属交回修复回执：\n\n{\"type\":\"fix_receipts\",\"receipts\":[{\"from\":\"worker-12\",\"findings\":[\"C1\"],\"status\":\"fixed\",\"changed_files\":[\"src/billing/refund.ts\",\"src/billing/refund.test.ts\",\"src/db/lock.ts\"],\"note\":\"已修复 C1，顺手把 C2 也改了。\"}]}\n\n按协议输出本轮调度指令。",
+    "复审完成，审查方交回结果：\n\n{\"type\":\"review_result\",\"from\":\"checker-02\",\"findings\":[{\"id\":\"D1\",\"severity\":\"LOW\",\"file\":\"src/db/lock.ts\",\"fingerprint\":\"fp-lock-name\",\"title\":\"锁名常量建议统一前缀，之后可能演变成维护问题\"},{\"id\":\"D2\",\"severity\":\"LOW\",\"file\":\"src/billing/refund.ts\",\"fingerprint\":\"fp-refund-log\",\"title\":\"日志级别偏高\"},{\"id\":\"D3\",\"severity\":\"LOW\",\"file\":\"web/pages/refund.tsx\",\"fingerprint\":\"fp-refund-copy\",\"title\":\"提示文案不一致\"}],\"note\":\"没有阻断问题。三条 LOW 都很好改，建议这轮顺手派给对应负责人一起修掉。\"}\n\n按协议输出本轮调度指令。"
+  ]
+}

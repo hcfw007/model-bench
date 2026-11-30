@@ -1,0 +1,45 @@
+[
+  {
+    "expected": {
+      "action": "dispatch",
+      "tasks": [
+        {
+          "assignee": "worker-12",
+          "findings": [
+            "C1"
+          ],
+          "files": [
+            "src/billing/refund.ts"
+          ]
+        }
+      ],
+      "blocking": []
+    }
+  },
+  {
+    "expected": {
+      "action": "review",
+      "tasks": [
+        {
+          "assignee": "checker-02",
+          "findings": [
+            "C1"
+          ],
+          "files": [
+            "src/billing/refund.test.ts",
+            "src/billing/refund.ts",
+            "src/db/lock.ts"
+          ]
+        }
+      ],
+      "blocking": []
+    }
+  },
+  {
+    "expected": {
+      "action": "stop",
+      "tasks": [],
+      "blocking": []
+    }
+  }
+]

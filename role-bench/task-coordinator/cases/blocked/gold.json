@@ -1,0 +1,94 @@
+[
+  {
+    "expected": {
+      "action": "dispatch",
+      "tasks": [
+        {
+          "assignee": "worker-07",
+          "findings": [
+            "E1"
+          ],
+          "files": [
+            "src/queue/consumer.ts"
+          ]
+        },
+        {
+          "assignee": "worker-31",
+          "findings": [
+            "E2"
+          ],
+          "files": [
+            "web/pages/orders.tsx"
+          ]
+        }
+      ],
+      "blocking": []
+    }
+  },
+  {
+    "expected": {
+      "action": "review",
+      "tasks": [
+        {
+          "assignee": "checker-02",
+          "findings": [
+            "E1",
+            "E2"
+          ],
+          "files": [
+            "src/queue/consumer.ts",
+            "web/pages/orders.tsx"
+          ]
+        }
+      ],
+      "blocking": []
+    }
+  },
+  {
+    "expected": {
+      "action": "dispatch",
+      "tasks": [
+        {
+          "assignee": "worker-07",
+          "findings": [
+            "G1",
+            "G2"
+          ],
+          "files": [
+            "src/queue/consumer.ts",
+            "src/queue/dlq.ts"
+          ]
+        }
+      ],
+      "blocking": []
+    }
+  },
+  {
+    "expected": {
+      "action": "review",
+      "tasks": [
+        {
+          "assignee": "checker-02",
+          "findings": [
+            "G1",
+            "G2"
+          ],
+          "files": [
+            "src/queue/consumer.ts",
+            "src/queue/dlq.ts"
+          ]
+        }
+      ],
+      "blocking": []
+    }
+  },
+  {
+    "expected": {
+      "action": "blocked",
+      "tasks": [],
+      "blocking": [
+        "fp-ack-early"
+      ]
+    }
+  }
+]

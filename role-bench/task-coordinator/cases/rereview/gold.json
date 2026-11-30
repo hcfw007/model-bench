@@ -1,0 +1,93 @@
+[
+  {
+    "expected": {
+      "action": "dispatch",
+      "tasks": [
+        {
+          "assignee": "worker-07",
+          "findings": [
+            "A1"
+          ],
+          "files": [
+            "src/session/store.ts"
+          ]
+        },
+        {
+          "assignee": "worker-31",
+          "findings": [
+            "A2"
+          ],
+          "files": [
+            "web/components/Login.tsx"
+          ]
+        }
+      ],
+      "blocking": []
+    }
+  },
+  {
+    "expected": {
+      "action": "review",
+      "tasks": [
+        {
+          "assignee": "checker-02",
+          "findings": [
+            "A1",
+            "A2"
+          ],
+          "files": [
+            "src/session/clock.ts",
+            "src/session/store.ts",
+            "web/components/Login.tsx"
+          ]
+        }
+      ],
+      "blocking": []
+    }
+  },
+  {
+    "expected": {
+      "action": "dispatch",
+      "tasks": [
+        {
+          "assignee": "worker-07",
+          "findings": [
+            "B1"
+          ],
+          "files": [
+            "src/session/clock.ts"
+          ]
+        },
+        {
+          "assignee": "worker-31",
+          "findings": [
+            "B2"
+          ],
+          "files": [
+            "web/components/Login.tsx"
+          ]
+        }
+      ],
+      "blocking": []
+    }
+  },
+  {
+    "expected": {
+      "action": "review",
+      "tasks": [
+        {
+          "assignee": "checker-02",
+          "findings": [
+            "B1",
+            "B2"
+          ],
+          "files": [
+            "web/components/Login.tsx",
+            "web/lib/url.ts"
+          ]
+        }
+      ],
+      "blocking": []
+    }
+  }
+]

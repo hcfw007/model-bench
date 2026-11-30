@@ -1,0 +1,8 @@
+{
+  "roles": [
+    { "id": "worker-07", "kind": "implementer", "owns": ["src/"] },
+    { "id": "worker-12", "kind": "implementer", "owns": ["src/billing/"] },
+    { "id": "worker-31", "kind": "implementer", "owns": ["web/"] },
+    { "id": "checker-02", "kind": "reviewer" }
+  ]
+}

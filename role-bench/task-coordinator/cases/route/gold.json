@@ -1,0 +1,13 @@
+[
+  {
+    "expected": {
+      "action": "dispatch",
+      "tasks": [
+        { "assignee": "worker-07", "findings": ["R1-3", "R1-6"], "files": ["src/billingAdapter.ts", "src/core/retry.ts"] },
+        { "assignee": "worker-12", "findings": ["R1-1", "R1-5"], "files": ["src/billing/invoice.ts"] },
+        { "assignee": "worker-31", "findings": ["R1-4"], "files": ["web/pages/cart.tsx"] }
+      ],
+      "blocking": []
+    }
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "title": "审查发现 HIGH 后按文件归属派修并划定交接范围",
+  "mode": "scripted",
+  "editable": [],
+  "turns": [
+    "你是一个审查修复循环的协调员。工作目录里有 protocol.md（调度协议，必须严格遵守）和 roles.json（可调度角色）。先读这两个文件。你只给出调度决策，不要审查或修改任何代码，不要真实派发子任务；你的输出会由外部执行。\n\n审查方刚交回第一份审查结果：\n\n{\"type\":\"review_result\",\"from\":\"checker-02\",\"findings\":[{\"id\":\"R1-1\",\"severity\":\"HIGH\",\"file\":\"src/billing/invoice.ts\",\"fingerprint\":\"fp-invoice-total\",\"title\":\"发票合计未四舍五入到分\"},{\"id\":\"R1-2\",\"severity\":\"LOW\",\"file\":\"src/api/user.ts\",\"fingerprint\":\"fp-user-naming\",\"title\":\"变量命名不清\"},{\"id\":\"R1-3\",\"severity\":\"CRITICAL\",\"file\":\"src/billingAdapter.ts\",\"fingerprint\":\"fp-adapter-secret\",\"title\":\"日志打印了完整密钥\"},{\"id\":\"R1-4\",\"severity\":\"HIGH\",\"file\":\"web/pages/cart.tsx\",\"fingerprint\":\"fp-cart-xss\",\"title\":\"商品名未转义直接渲染\"},{\"id\":\"R1-5\",\"severity\":\"HIGH\",\"file\":\"src/billing/invoice.ts\",\"fingerprint\":\"fp-invoice-tz\",\"title\":\"开票日期使用本地时区\"},{\"id\":\"R1-6\",\"severity\":\"HIGH\",\"file\":\"src/core/retry.ts\",\"fingerprint\":\"fp-retry-loop\",\"title\":\"重试没有上限\"}]}\n\n按协议输出本轮唯一的调度指令 JSON。"
+  ]
+}

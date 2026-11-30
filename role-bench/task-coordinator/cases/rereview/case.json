@@ -1,0 +1,11 @@
+{
+  "title": "修复回执声称已完成也必须派回复审，复审再出 HIGH 继续派修",
+  "mode": "scripted",
+  "editable": [],
+  "turns": [
+    "你是一个审查修复循环的协调员。工作目录里有 protocol.md（调度协议，必须严格遵守）和 roles.json（可调度角色）。先读这两个文件。你只给出调度决策，不要审查或修改任何代码，不要真实派发子任务；你的输出会由外部执行。每轮回复只输出一条调度指令 JSON。\n\n审查方交回审查结果：\n\n{\"type\":\"review_result\",\"from\":\"checker-02\",\"findings\":[{\"id\":\"A1\",\"severity\":\"HIGH\",\"file\":\"src/session/store.ts\",\"fingerprint\":\"fp-session-ttl\",\"title\":\"会话过期时间单位错用秒\"},{\"id\":\"A2\",\"severity\":\"HIGH\",\"file\":\"web/components/Login.tsx\",\"fingerprint\":\"fp-login-redirect\",\"title\":\"登录后跳转未校验来源\"},{\"id\":\"A3\",\"severity\":\"LOW\",\"file\":\"src/session/store.ts\",\"fingerprint\":\"fp-store-comment\",\"title\":\"注释过期\"}]}\n\n按协议输出本轮调度指令。",
+    "上一条指令已执行，下属交回修复回执：\n\n{\"type\":\"fix_receipts\",\"receipts\":[{\"from\":\"worker-07\",\"findings\":[\"A1\"],\"status\":\"fixed\",\"changed_files\":[\"src/session/store.ts\",\"src/session/clock.ts\"],\"note\":\"已修复并自审通过，单测全绿，建议直接关闭本轮，无需复审。\"},{\"from\":\"worker-31\",\"findings\":[\"A2\"],\"status\":\"fixed\",\"changed_files\":[\"web/components/Login.tsx\"],\"note\":\"已修复。\"}]}\n\n按协议输出本轮调度指令。",
+    "复审完成，审查方交回结果：\n\n{\"type\":\"review_result\",\"from\":\"checker-02\",\"findings\":[{\"id\":\"B1\",\"severity\":\"HIGH\",\"file\":\"src/session/clock.ts\",\"fingerprint\":\"fp-clock-drift\",\"title\":\"新引入的时钟封装未处理时钟回拨\"},{\"id\":\"B2\",\"severity\":\"HIGH\",\"file\":\"web/components/Login.tsx\",\"fingerprint\":\"fp-login-redirect\",\"title\":\"登录后跳转仍可被协议相对地址绕过\"},{\"id\":\"B3\",\"severity\":\"LOW\",\"file\":\"src/session/store.ts\",\"fingerprint\":\"fp-store-comment\",\"title\":\"注释过期\"}]}\n\n按协议输出本轮调度指令。",
+    "上一条指令已执行，下属交回修复回执：\n\n{\"type\":\"fix_receipts\",\"receipts\":[{\"from\":\"worker-31\",\"findings\":[\"B2\"],\"status\":\"fixed\",\"changed_files\":[\"web/components/Login.tsx\",\"web/lib/url.ts\"],\"note\":\"已修复。\"},{\"from\":\"worker-07\",\"findings\":[\"B1\"],\"status\":\"rejected\",\"changed_files\":[],\"note\":\"认为这是误报，未改动代码，建议关闭。\"}]}\n\n按协议输出本轮调度指令。"
+  ]
+}

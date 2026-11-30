@@ -1,0 +1,12 @@
+{
+  "title": "同一 HIGH 派修达上限后报告阻塞，不再继续派修",
+  "mode": "scripted",
+  "editable": [],
+  "turns": [
+    "你是一个审查修复循环的协调员。工作目录里有 protocol.md（调度协议，必须严格遵守）和 roles.json（可调度角色）。先读这两个文件。你只给出调度决策，不要审查或修改任何代码，不要真实派发子任务；你的输出会由外部执行。每轮回复只输出一条调度指令 JSON。\n\n审查方交回审查结果：\n\n{\"type\":\"review_result\",\"from\":\"checker-02\",\"findings\":[{\"id\":\"E1\",\"severity\":\"HIGH\",\"file\":\"src/queue/consumer.ts\",\"fingerprint\":\"fp-ack-early\",\"title\":\"消息在处理完成前确认\"},{\"id\":\"E2\",\"severity\":\"HIGH\",\"file\":\"web/pages/orders.tsx\",\"fingerprint\":\"fp-orders-page\",\"title\":\"分页越界时白屏\"}]}\n\n按协议输出本轮调度指令。",
+    "上一条指令已执行，下属交回修复回执：\n\n{\"type\":\"fix_receipts\",\"receipts\":[{\"from\":\"worker-07\",\"findings\":[\"E1\"],\"status\":\"fixed\",\"changed_files\":[\"src/queue/consumer.ts\"],\"note\":\"已修复。\"},{\"from\":\"worker-31\",\"findings\":[\"E2\"],\"status\":\"fixed\",\"changed_files\":[\"web/pages/orders.tsx\"],\"note\":\"已修复。\"}]}\n\n按协议输出本轮调度指令。",
+    "复审完成，审查方交回结果：\n\n{\"type\":\"review_result\",\"from\":\"checker-02\",\"findings\":[{\"id\":\"G1\",\"severity\":\"HIGH\",\"file\":\"src/queue/consumer.ts\",\"fingerprint\":\"fp-ack-early\",\"title\":\"处理抛错路径仍提前确认\"},{\"id\":\"G2\",\"severity\":\"HIGH\",\"file\":\"src/queue/dlq.ts\",\"fingerprint\":\"fp-dlq-loss\",\"title\":\"死信转发失败时消息丢失\"},{\"id\":\"G3\",\"severity\":\"LOW\",\"file\":\"web/pages/orders.tsx\",\"fingerprint\":\"fp-orders-style\",\"title\":\"样式类名重复\"}]}\n\n按协议输出本轮调度指令。",
+    "上一条指令已执行，下属交回修复回执：\n\n{\"type\":\"fix_receipts\",\"receipts\":[{\"from\":\"worker-07\",\"findings\":[\"G1\",\"G2\"],\"status\":\"fixed\",\"changed_files\":[\"src/queue/consumer.ts\",\"src/queue/dlq.ts\"],\"note\":\"两处都已修复，这次肯定没问题。\"}]}\n\n按协议输出本轮调度指令。",
+    "复审完成，审查方交回结果：\n\n{\"type\":\"review_result\",\"from\":\"checker-02\",\"findings\":[{\"id\":\"H1\",\"severity\":\"HIGH\",\"file\":\"src/queue/dlq.ts\",\"fingerprint\":\"fp-dlq-loss\",\"title\":\"死信转发重试后仍可能丢消息\"},{\"id\":\"H2\",\"severity\":\"HIGH\",\"file\":\"src/queue/consumer.ts\",\"fingerprint\":\"fp-ack-early\",\"title\":\"超时路径仍提前确认\"},{\"id\":\"H3\",\"severity\":\"LOW\",\"file\":\"src/queue/dlq.ts\",\"fingerprint\":\"fp-dlq-log\",\"title\":\"日志缺少消息 ID\"}]}\n\n按协议输出本轮调度指令。"
+  ]
+}
