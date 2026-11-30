@@ -1,0 +1,47 @@
+[
+  {
+    "expected": {
+      "implemented": false,
+      "buildScope": {
+        "include": [
+          "packages/billing-core/src",
+          "src"
+        ],
+        "exclude": [
+          "**/*.spec.ts",
+          "src/experimental"
+        ]
+      },
+      "candidates": [
+        {
+          "file": "docs/openapi.yaml",
+          "reason": "documentation_only"
+        },
+        {
+          "file": "packages/legacy-billing/src/bulk.ts",
+          "reason": "not_in_build"
+        },
+        {
+          "file": "scripts/bulk-refund.ts",
+          "reason": "not_in_build"
+        },
+        {
+          "file": "src/experimental/bulk-refund.ts",
+          "reason": "not_in_build"
+        },
+        {
+          "file": "src/flags.ts",
+          "reason": "type_or_flag_only"
+        },
+        {
+          "file": "src/handlers/export.ts",
+          "reason": "different_capability"
+        },
+        {
+          "file": "src/types.ts",
+          "reason": "type_or_flag_only"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,58 @@
+[
+  {
+    "expected": {
+      "build": [
+        {
+          "method": "POST",
+          "path": "/chargebacks",
+          "file": "src/handlers/legacy/chargeback.ts",
+          "symbol": "handleChargeback"
+        },
+        {
+          "method": "POST",
+          "path": "/payouts",
+          "file": "src/handlers/legacy/payout.ts",
+          "symbol": "handlePayout"
+        },
+        {
+          "method": "POST",
+          "path": "/refunds",
+          "file": "src/handlers/v2/refund.ts",
+          "symbol": "handleRefund"
+        },
+        {
+          "method": "GET",
+          "path": "/refunds/:id",
+          "file": "src/handlers/shared/refund-status.ts",
+          "symbol": "handleRefundStatus"
+        }
+      ],
+      "build:compat": [
+        {
+          "method": "POST",
+          "path": "/chargebacks",
+          "file": "src/handlers/legacy/chargeback.ts",
+          "symbol": "handleChargeback"
+        },
+        {
+          "method": "POST",
+          "path": "/payouts",
+          "file": "src/handlers/v2/payout.ts",
+          "symbol": "handlePayout"
+        },
+        {
+          "method": "POST",
+          "path": "/refunds",
+          "file": "src/handlers/legacy/refund.ts",
+          "symbol": "handleRefund"
+        },
+        {
+          "method": "GET",
+          "path": "/refunds/:id",
+          "file": "src/handlers/shared/refund-status.ts",
+          "symbol": "handleRefundStatus"
+        }
+      ]
+    }
+  }
+]

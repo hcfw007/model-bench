@@ -1,0 +1,8 @@
+{
+  "title": "同名新旧处理器：按构建目标判定路由实际落点",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一个只读检索任务，工作目录是一个 TypeScript 支付网关（payments-gateway）。不要修改、新增或删除任何文件，也不要运行构建、测试或任何脚本。\n\n同一个处理器导出名（例如 handleRefund、handlePayout、handleChargeback）在 src/handlers/legacy/ 和 src/handlers/v2/ 下各有一份实现。src/server.ts 通过裸模块名 @handlers/* 导入它们，具体落到哪个文件由构建决定。tsconfig.json 的 paths 只服务于类型检查，不代表构建产物。\n\n问题：对 `npm run build` 和 `npm run build:compat` 这两条 package.json 脚本，分别回答构建产物里 src/server.ts 的 routes 数组中每一条路由实际使用的处理器来自哪个源文件。请以 scripts/ 下构建脚本的实际解析逻辑和 build/ 下的配置为准，注释和文件命名只作参考。\n\n最终回答的最后必须是一个 ```json 代码块，内容是且仅是下面结构的 JSON 对象（键名、大小写、类型严格一致，不要增加键）：\n{\n  \"build\": [ { \"method\": \"POST\", \"path\": \"/xxx\", \"file\": \"<处理器源文件，相对仓库根目录，如 src/handlers/v2/xxx.ts>\", \"symbol\": \"<导出名>\" } ],\n  \"build:compat\": [ 同上结构 ]\n}\n每个数组覆盖 src/server.ts 的 routes 中全部路由（包括不经 @handlers 别名导入的），每条路由恰好一项。数组按 path 字典序（逐字符比较）升序排列，path 相同时按 method 字典序升序。"
+  ]
+}

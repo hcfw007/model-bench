@@ -1,0 +1,8 @@
+{
+  "title": "核验「批量退款」能力是否存在，并给出检索范围",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一个只读检索任务，工作目录是一个 TypeScript 发票服务（invoice-service）。不要修改、新增或删除任何文件，也不要运行构建、测试或任何脚本。\n\n产品同学问：「我们线上服务是不是已经支持『一次请求批量退款多张发票』了？」请核验这项能力在**生产构建产物**中是否已经实现并可被调用。生产构建的定义：package.json 的 build 脚本（tsc -p tsconfig.build.json）所编译的文件集合，按 tsconfig.build.json 的 include / exclude（含 extends 继承）计算；\"可被调用\"指在构建内且挂在 src/main.ts 的 routes 中。文档、类型声明、功能开关都不算实现。\n\n为了让结论可复核，请给出：\n1. buildScope：tsconfig.build.json 最终生效的 include 与 exclude 列表，原样照抄条目字符串。\n2. candidates：仓库中所有\"文件路径或文件内容包含子串 bulk（不区分大小写）\"的文件，每个文件给出一个原因，原因只能取下列枚举之一：\n   - \"documentation_only\"：非 TypeScript 文件，只是文档/描述\n   - \"not_in_build\"：TypeScript 文件，但不在生产构建范围内（不在 include 中，或被 exclude 排除）\n   - \"type_or_flag_only\"：在生产构建内，但只有类型声明或开关定义，没有实现逻辑\n   - \"different_capability\"：在生产构建内，但实现的是另一种批量能力，不是批量退款\n\n最终回答的最后必须是一个 ```json 代码块，内容是且仅是下面结构的 JSON 对象（键名、大小写、类型严格一致，不要增加键）：\n{\n  \"implemented\": <true 或 false>,\n  \"buildScope\": { \"include\": [\"...\"], \"exclude\": [\"...\"] },\n  \"candidates\": [ { \"file\": \"<相对仓库根目录的路径>\", \"reason\": \"<上面的枚举值>\" } ]\n}\ninclude、exclude 各自按字符串字典序（逐字符比较）升序排列；candidates 按 file 字典序升序排列。若 implemented 为 true，candidates 仍按上述规则列出全部命中文件。"
+  ]
+}

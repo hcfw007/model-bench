@@ -1,0 +1,18 @@
+openapi: 3.0.3
+info:
+  title: invoice-service
+  version: 1.4.0
+paths:
+  /refunds:
+    post:
+      summary: Refund one invoice
+  /refunds/bulk:
+    post:
+      summary: Refund many invoices in one request
+      x-status: planned
+  /invoices/export.csv:
+    get:
+      summary: Export invoices as CSV
+  /reminders:
+    post:
+      summary: Queue payment reminders

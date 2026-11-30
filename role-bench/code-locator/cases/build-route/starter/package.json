@@ -1,0 +1,12 @@
+{
+  "name": "payments-gateway",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.ts --target=release",
+    "build:compat": "node scripts/build.ts --target=compat",
+    "build:canary": "node scripts/build.ts --target=canary",
+    "build:old": "node scripts/build-v0.ts"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "release": {
+    "handlerSet": "v2",
+    "overrides": {
+      "@handlers/payout": "src/handlers/legacy/payout.ts"
+    },
+    "outDir": "dist/release"
+  },
+  "canary": {
+    "handlerSet": "v2",
+    "overrides": {},
+    "outDir": "dist/canary"
+  },
+  "compat": {
+    "handlerSet": "v1",
+    "overrides": {
+      "@handlers/payout": "src/handlers/v2/payout.ts"
+    },
+    "outDir": "dist/compat"
+  }
+}

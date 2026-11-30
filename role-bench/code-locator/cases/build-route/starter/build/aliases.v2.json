@@ -1,0 +1,5 @@
+{
+  "@handlers/refund": "src/handlers/v2/refund.ts",
+  "@handlers/payout": "src/handlers/v2/payout.ts",
+  "@handlers/chargeback": "src/handlers/legacy/chargeback.ts"
+}

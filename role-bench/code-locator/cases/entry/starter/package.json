@@ -1,0 +1,9 @@
+{
+  "name": "storefront-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "start:prod": "NODE_ENV=production node src/main.ts"
+  }
+}

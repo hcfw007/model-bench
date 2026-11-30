@@ -1,0 +1,8 @@
+{
+  "title": "模糊业务名「取消订单」定位生产现役入口",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一个只读检索任务，工作目录是一个 TypeScript 订单服务（storefront-api）。不要修改、新增或删除任何文件，也不要运行服务或测试。\n\n业务方说：「线上 App 里点『取消订单』，到底走的是服务端哪个入口？」请定位**生产环境当前实际生效**的那个 HTTP 入口。生产环境的定义：以 package.json 里 start:prod 脚本的启动方式为准，配置按 src/config/load-config.ts 的合并规则计算。README 和注释只作参考，以代码和配置的实际行为为准。\n\n另外，仓库里每一个直接调用 closeOrder 的函数都可能被误认为是这个入口。除了你选中的入口处理器以外，请对其余每一个直接调用 closeOrder 的函数给出一个排除原因，原因只能取下列枚举之一：\n- \"disabled_by_config\"：所在路由只在某个配置开关打开时挂载，而生产配置下该开关为关\n- \"router_not_mounted\"：所在路由器在任何配置下都没有被 src/main.ts 挂载\n- \"not_customer_facing\"：在生产环境挂载了，但属于内部/后台路径，不是 App 用户调用的入口\n- \"not_http_entry\"：不是 HTTP 处理器（例如定时任务）\n\n最终回答的最后必须是一个 ```json 代码块，内容是且仅是下面结构的 JSON 对象（键名、大小写、类型严格一致，不要增加键）：\n{\n  \"method\": \"POST\",\n  \"path\": \"<挂载前缀与路由路径拼接后的完整路径，参数段保持源码写法，如 /api/x/orders/:id/y>\",\n  \"routeFile\": \"<声明这条路由的文件，相对仓库根目录，如 src/routes/x.ts>\",\n  \"handler\": { \"file\": \"<处理器函数定义所在文件，相对仓库根目录>\", \"symbol\": \"<处理器导出名>\" },\n  \"excluded\": [ { \"file\": \"<函数定义所在文件>\", \"symbol\": \"<函数导出名>\", \"reason\": \"<上面的枚举值>\" } ]\n}\nexcluded 按 file 字典序（逐字符比较）升序排列；不得包含你选中的入口处理器。"
+  ]
+}

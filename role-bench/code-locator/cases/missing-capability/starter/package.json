@@ -1,0 +1,10 @@
+{
+  "name": "invoice-service",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/src/main.js"
+  }
+}

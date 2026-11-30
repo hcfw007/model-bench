@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src", "packages/billing-core/src"],
+  "exclude": ["src/experimental", "**/*.spec.ts"]
+}

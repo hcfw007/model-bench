@@ -1,0 +1,5 @@
+{
+  "port": 8080,
+  "enableLegacyApi": false,
+  "revokeTimeoutMinutes": 30
+}

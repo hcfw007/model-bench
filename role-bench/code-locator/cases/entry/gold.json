@@ -1,0 +1,35 @@
+[
+  {
+    "expected": {
+      "method": "POST",
+      "path": "/api/v2/orders/:id/revoke",
+      "routeFile": "src/routes/v2/orders.ts",
+      "handler": {
+        "file": "src/handlers/revoke-order.ts",
+        "symbol": "revokeOrder"
+      },
+      "excluded": [
+        {
+          "file": "src/handlers/cancel-order-v3.ts",
+          "symbol": "cancelOrder",
+          "reason": "router_not_mounted"
+        },
+        {
+          "file": "src/handlers/cancel-order.ts",
+          "symbol": "cancelOrderLegacy",
+          "reason": "disabled_by_config"
+        },
+        {
+          "file": "src/handlers/void-order.ts",
+          "symbol": "voidOrder",
+          "reason": "not_customer_facing"
+        },
+        {
+          "file": "src/jobs/expire-unpaid.ts",
+          "symbol": "expireUnpaidOrders",
+          "reason": "not_http_entry"
+        }
+      ]
+    }
+  }
+]
