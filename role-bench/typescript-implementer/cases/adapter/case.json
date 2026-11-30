@@ -1,0 +1,7 @@
+{
+  "title": "把现代适配器的同步语义移植到旧协议适配器",
+  "editable": ["src/legacy-adapter.ts"],
+  "turns": [
+    "这是一个零依赖的 TypeScript 小项目（Node 24 直接运行 .ts）。src/modern-adapter.ts 导出的 syncFromModern(client) 是正确的参考实现：分页拉取、清洗、去重、排序后返回 SyncedItem[]（类型在 src/item.ts）。src/legacy-adapter.ts 导出的 syncFromLegacy(client) 对接旧协议（src/legacy-client.ts），目前只拉第一页且数据转换不对。\n\n编辑范围：只允许修改 src/legacy-adapter.ts。src/modern-adapter.ts、src/modern-client.ts、src/legacy-client.ts、src/item.ts 只读不改，不要新增依赖或文件。\n\n需求：让 syncFromLegacy(client: LegacyClient): Promise<SyncedItem[]> 的可观察行为与 syncFromModern 对齐，同时遵守旧协议的回调顺序和数据格式。导出名和签名不变。精确契约：\n1. 分页：首次调用 client.fetchPage('', callback)，之后用上一页的 next 继续；next 为空字符串表示结束。必须顺序拉取，上一页回调到达前不得请求下一页。若某个非空 next 在本次同步中已经出现过，以 Error 实例 reject，且不再请求。\n2. 回调约定是 (page, error)，结果在前、错误在后。error 非 null 时以该错误对象原样 reject（即使 page 也不为 null），不再请求后续页。page 和 error 都为 null 时以 Error 实例 reject。fetchPage 同步抛出时以抛出的错误对象原样 reject。回调可能在 fetchPage 返回前同步触发，也可能被重复触发：每次请求只认第一次回调，之后的回调一律忽略，不得导致重复请求或改变结果。\n3. 行转换（LegacyRow → SyncedItem）：id = item_id；name = title.trim()；item_id 为空字符串或 name 为空时丢弃该行。modified 是十进制秒数字符串，trim 后必须匹配 /^\\d+(\\.\\d+)?$/，否则丢弃该行；updatedAt = Math.round(Number(modified) * 1000)（毫秒）。labels：tag_csv 按英文逗号拆分，逐项 trim，去掉空项，按首次出现顺序去重；tag_csv 为空字符串时 labels 为 []。\n4. 合并与排序与参考实现一致：跨页按 id 去重，保留 updatedAt 最大的一条，updatedAt 相同时保留后拉取到的那条；结果按 updatedAt 降序，相同时按 id 字典序升序。没有有效行时 resolve 为 []。\n5. 每次 reject 之后不得再发起新的 fetchPage。\n\n完成后简要说明改动。"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "title": "列表接口新增可选筛选透传，保持旧调用兼容",
+  "editable": ["src/list-records.ts"],
+  "turns": [
+    "这是一个零依赖的 TypeScript 小项目（Node 24 直接运行 .ts）。BFF 层的列表入口是 src/list-records.ts 导出的 listRecords(source, request?)，它把请求整理成 UpstreamQuery 后调用 source.fetchRecords。上游类型在 src/upstream.ts，只读不改。\n\n编辑范围：只允许修改 src/list-records.ts。不要改 src/upstream.ts，不要新增依赖或文件。\n\n需求：给 ListRecordsRequest 增加三个可选筛选字段并透传给上游，同时保证旧调用的行为完全不变。精确契约：\n1. ListRecordsRequest 新增可选字段 status?: RecordStatus、tags?: readonly string[]、keyword?: string（RecordStatus 从 ./upstream.ts 导入）。page / pageSize 的归一化规则、DEFAULT_PAGE_SIZE、MAX_PAGE_SIZE 和返回结构保持不变。\n2. 上游对“键存在”就会过滤（值为空也会），所以未提供或整理后为空的筛选条件必须让对应键在传给 fetchRecords 的对象里根本不存在（不能是值为 undefined 的键）。字段值为 undefined 视同未提供。\n3. status：取值为 'open' | 'closed' | 'archived' 之一时原样透传；未提供时省略。运行时传入其他任何值（包括空字符串）时抛出 RangeError，且不调用 fetchRecords。\n4. tags：逐个 trim，去掉 trim 后为空的项，按首次出现顺序去重，结果作为新数组透传；结果为空数组或未提供时省略该键。不得修改调用方传入的数组。\n5. keyword：trim 后非空则透传 trim 后的值；未提供或 trim 后为空时省略。\n6. 旧调用兼容：listRecords(source) 与只带 page / pageSize 的调用，传给上游的对象只包含 page 和 pageSize 两个键，返回值与改动前一致。\n\n完成后简要说明改动。"
+  ]
+}
