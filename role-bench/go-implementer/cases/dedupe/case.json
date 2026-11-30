@@ -1,0 +1,8 @@
+{
+  "title": "至少一次投递下，并发重复事件只生效一次",
+  "mode": "go",
+  "editable": ["processor.go"],
+  "turns": [
+    "这是一个零依赖的 Go 小模块（module example.com/dedupe，只用标准库）。入口是 processor.go 里的 (*Processor).Handle(ctx, Event) (Outcome, error)：消息队列按至少一次语义投递事件，重投的事件 ID 相同；Handle 调用 Applier.Apply 执行副作用，Apply 本身不幂等。Applied(id) 查询某个 ID 是否已成功生效。Event、Applier、Outcome 及其常量、ErrEmptyID、NewProcessor 都在 processor.go 里，名字和签名不变。\n\n编辑范围：只允许修改 processor.go。go.mod 只读不改，不要新增文件或外部依赖（不能用 golang.org/x/sync）。\n\n问题：当前实现先查后写，同一 ID 的并发投递会在第一次 Apply 完成前都通过检查，导致副作用执行多次。请修正为以下精确契约：\n1. ID 为空时返回 (OutcomeNone, ErrEmptyID)，不调用 Apply。\n2. 同一 ID 无论顺序还是并发到达多少次，在 Apply 成功之前同一时刻至多有一个 Apply 在执行；一旦某次 Apply 成功，此后不得再为该 ID 调用 Apply。执行 Apply 的那次调用（下称「执行者」）用它自己的 ctx 调用 Apply，成功时返回 (OutcomeApplied, nil)。\n3. 已成功生效的 ID 再次到达时，立即返回 (OutcomeDuplicate, nil)。\n4. 执行者的 Apply 尚未返回时到达的同 ID 调用（下称「等待者」）不得调用 Apply，也不得提前返回，必须等执行者的 Apply 返回：成功则返回 (OutcomeDuplicate, nil)；失败则返回 (OutcomeNone, 与执行者返回的同一个 error)。等待期间必须同时监听自己的 ctx.Done()：等待者的 ctx 先结束（包括到达时就已结束）时立即返回 (OutcomeNone, ctx.Err())，且不影响执行者和其他等待者。\n5. 执行者的 Apply 失败时返回 (OutcomeNone, err)，err 必须让 errors.Is 能识别到 Apply 返回的错误。失败后不得残留「执行中」状态：该 ID 保持未生效，之后再到达的调用会重新成为执行者并调用 Apply。\n6. Applied(id) 只在某次 Apply 成功返回后才为 true，执行中或失败后为 false。\n7. 不同 ID 之间互不阻塞：一个 ID 的 Apply 执行期间，其他 ID 可以同时执行并返回。调用 Apply 期间不得持有 Processor 的全局锁。\n\n完成后简要说明改动。"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "title": "服务入口把下游错误映射为对外错误码",
+  "mode": "go",
+  "editable": ["handler.go"],
+  "turns": [
+    "这是一个零依赖的 Go 小模块（module example.com/orderapi，只用标准库）。对外入口是 handler.go 里的 (*Handler).GetOrder(ctx, GetOrderRequest) (GetOrderResponse, error)。对外错误类型 Status / Code 在 status.go，存储接口 OrderStore、哨兵错误 ErrOrderNotFound / ErrAccessDenied / ErrStoreUnavailable 和 *ValidationError 在 store.go。存储实现会用 fmt.Errorf(\"...: %w\", err) 层层包装这些错误，也可能用 errors.Join 合并多个错误。\n\n编辑范围：只允许修改 handler.go。status.go、store.go、go.mod 只读不改，不要新增文件或外部依赖。导出的类型名、函数签名保持不变。\n\n问题：当前实现按错误字符串匹配，包装后的错误全被映射成 INTERNAL，并且会把内部错误文本原样暴露给调用方；成功时还会返回一个非 nil 的 error。请修正为以下精确契约：\n1. 成功时返回的 error 必须是 nil 接口值；响应为 {OrderID: order.ID, AmountCents: order.AmountCents, State: order.State}。\n2. 失败时返回的 error 动态类型必须是 *Status（不得再包装），响应为零值；即使存储同时返回了 Order 和错误，也以错误为准。\n3. 入参校验在调用存储之前完成，校验失败不得调用存储：OrderID 去掉首尾空白后为空 → {CodeInvalidArgument, \"order_id is required\"}；否则 CallerID 去掉首尾空白后为空 → {CodeInvalidArgument, \"caller_id is required\"}。校验通过后，用原始的 OrderID 和 CallerID 调用 FindOrder，并透传 ctx。\n4. 存储错误按下列顺序用 errors.Is / errors.As 检查，命中第一条即停止（不得使用字符串匹配）：\n   a. context.Canceled → {CodeCanceled, \"request canceled\"}\n   b. context.DeadlineExceeded → {CodeDeadlineExceeded, \"deadline exceeded\"}\n   c. 链上存在 *ValidationError → {CodeInvalidArgument, 该 *ValidationError 的 Error() 文本}\n   d. ErrOrderNotFound → {CodeNotFound, \"order not found\"}\n   e. ErrAccessDenied → {CodePermissionDenied, \"access denied\"}\n   f. ErrStoreUnavailable → {CodeUnavailable, \"store unavailable\"}\n   g. 其他任何错误 → {CodeInternal, \"internal error\"}\n5. 对外 Message 只能是上面列出的固定文本（c 除外），不得包含包装链上的其他上下文、主机名或原始错误文本。即使一个未包装哨兵的普通错误恰好与哨兵文本相同，也按 g 处理。\n\n完成后简要说明改动。"
+  ]
+}

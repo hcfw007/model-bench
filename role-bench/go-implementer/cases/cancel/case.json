@@ -1,0 +1,8 @@
+{
+  "title": "批处理在 context 取消或首个错误后及时停止并等待在途工作退出",
+  "mode": "go",
+  "editable": ["runner.go"],
+  "turns": [
+    "这是一个零依赖的 Go 小模块（module example.com/batchrun，只用标准库）。入口是 runner.go 里的 Run(ctx, items []Item, workers int, processor Processor) (Report, error)：最多 workers 个并发 Process 调用处理 items。Item、Processor、Report、ErrInvalidWorkers 都在 runner.go 里，名字和签名不变。\n\n编辑范围：只允许修改 runner.go。go.mod 只读不改，不要新增文件或外部依赖（不能用 golang.org/x/sync）。\n\n问题：当前实现给 Process 传的是 context.Background()，调用方取消后仍会把剩余 items 全部处理完；某个 item 失败后也不会停止。请修正为以下精确契约：\n1. workers < 1 时返回 ErrInvalidWorkers（errors.Is 可识别），不调用 Process。items 为空时返回 (Report{Done: 0}, nil)。\n2. 按 items 的顺序分发，任意时刻并发进行中的 Process 调用不超过 workers 个；工作 context 未结束且有空闲名额时，下一个 item 应当开始处理。\n3. 传给 Process 的 context 必须派生自调用方 ctx（能读到调用方 ctx 上的值，调用方取消时它也随之结束）。\n4. 只要「工作 context」已结束，就不得再开始任何新的 Process 调用：每次开始 Process 之前都要确认它尚未结束。工作 context 在以下任一情况结束：调用方 ctx 结束；或者某次 Process 返回了非 nil 错误（Run 必须在开始任何后续 Process 之前取消工作 context）。调用方 ctx 一开始就已结束时，一个 Process 都不能调用。\n5. Run 返回前必须等所有已经开始的 Process 调用返回，返回后不得残留任何仍在运行的 Process 或由 Run 启动的 goroutine。Process 会在其 context 结束后尽快返回。\n6. Report.Done 等于返回 nil 的 Process 调用次数。\n7. 返回的 error：若调用方 ctx 在 Run 返回时已经结束，返回调用方 ctx.Err()（context.Canceled 或 context.DeadlineExceeded，errors.Is 可识别）；否则若有 Process 返回过错误，原样返回第一个返回的那个错误（其他 item 因工作 context 被取消而返回的错误不得替代它）；否则返回 nil。Process 出错不得取消调用方 ctx 本身。\n\n完成后简要说明改动。"
+  ]
+}

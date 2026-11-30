@@ -1,0 +1,8 @@
+{
+  "title": "下单流程半途失败时按逆序补偿，保证原子性",
+  "mode": "go",
+  "editable": ["checkout.go"],
+  "turns": [
+    "这是一个零依赖的 Go 小模块（module example.com/reservation，只用标准库）。入口是 checkout.go 里的 (*Checkout).Place(ctx, Order) (Receipt, error)：依次为每个 Line 调用 Inventory.Reserve，然后 Payments.Charge，最后 Shipping.Book。三个下游接口定义在 ports.go：Release 撤销一次成功的 Reserve，Refund 撤销一次成功的 Charge，Book 是最后一步、没有撤销操作。\n\n编辑范围：只允许修改 checkout.go。ports.go、go.mod 只读不改，不要新增文件或外部依赖。导出的类型名、函数签名和 ErrInvalidOrder 保持不变。\n\n问题：任何一步失败时当前实现直接返回，已经预占的库存和已经扣的款都留在下游，造成不一致。请让 Place 在半途失败时把已生效的步骤全部补偿掉。精确契约：\n1. 成功路径不变：按 Lines 顺序 Reserve，再 Charge(order.ID, order.AmountCents)，再 Book(order.ID, 按 Lines 顺序的全部 reservationID)；返回 Receipt{OrderID, ReservationIDs, ChargeID, ShipmentID}，error 为 nil，且不调用任何 Release / Refund。\n2. 校验不变：ID 为空、Lines 为空或 AmountCents <= 0 时返回 ErrInvalidOrder（errors.Is 可识别），不调用任何下游方法。\n3. 某一步失败时，立即停止后续正向步骤，并只补偿已经成功的步骤，按与执行相反的顺序串行补偿：先 Refund 已成功的 charge（若有），再按 Reserve 成功顺序的逆序逐个 Release。失败的那一步本身不补偿。不得调用未成功步骤的撤销操作，每个已成功步骤恰好补偿一次。\n4. 补偿调用失败不得中断剩余补偿：继续执行其余全部补偿。\n5. 失败时返回零值 Receipt；返回的 error 必须让 errors.Is 同时能识别到原始的那一步失败错误，以及每一个补偿失败的错误（可以用 errors.Join 或 %w 组合，文本格式不限）。\n6. 补偿必须在调用方 ctx 已被取消后仍能完成：传给 Release / Refund 的 context 不得处于已取消状态，但要保留调用方 ctx 上的值（ctx.Value 可读到同样的值）。正向步骤仍使用调用方 ctx。\n7. 所有下游调用都在 Place 所在 goroutine 中同步完成，Place 返回后不得再有任何下游调用。\n\n完成后简要说明改动。"
+  ]
+}

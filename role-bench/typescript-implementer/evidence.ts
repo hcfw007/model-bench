@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-import { collectTrace, type RecordedToolCall, type RecordedTrace } from '../../runners/lib/trace.ts';
+import type { RecordedToolCall, RecordedTrace } from '../../runners/lib/trace.ts';
 import { numberValue, parseRecord, record } from '../../runners/lib/trace-events.ts';
 
 export interface DispatchEvidence {
@@ -58,17 +58,15 @@ function sameModel(value: unknown, expected: ModelIdentity): boolean {
     && (model.variant ?? undefined) === expected.variant;
 }
 
-function readTrace(db: DatabaseSync, rootId: string, turn: number): RecordedTrace {
+/**
+ * Grandchildren are allowed here on purpose: once the child is proven to be the candidate, the caller
+ * judges any nested dispatch as the candidate's own violation instead of discarding the sample.
+ */
+function verifyRootTrace(trace: RecordedTrace, turn: number): void {
   if (!Number.isInteger(turn) || turn < 1) reject('invalid turn number');
-  const trace = collectTrace(db, rootId);
-  if (!trace) reject('root session not found');
-  if (trace.incompleteSessions.length > 0) reject('trajectory is incomplete');
+  if (trace.incompleteSessions.includes(trace.sessionId)) reject('root trajectory is incomplete');
   if (trace.turns !== turn) reject(`root has ${trace.turns} user turns, expected ${turn}`);
   if (trace.finalObservedByTurn[turn - 1] !== true) reject('root has not finished the current turn');
-  if (trace.subagentCount !== 1 || trace.maxAgentDepth !== 1) {
-    reject(`expected exactly one child session and no nested sessions, found ${trace.subagentCount}`);
-  }
-  return trace;
 }
 
 function rootDispatches(trace: RecordedTrace, turn: number): RecordedToolCall[] {
@@ -106,14 +104,25 @@ function verifyDispatchInput(
 function readChild(db: DatabaseSync, rootId: string): ChildSession {
   const rows = db.prepare(`select id, agent, tokens_input, tokens_output from session_v2
     where parent_id = ? order by time_created`).all(rootId) as unknown as ChildSession[];
-  if (rows.length !== 1) reject('expected exactly one child session');
+  if (rows.length !== 1) reject('expected exactly one direct child session');
   return rows[0];
 }
 
-function readChildMessages(db: DatabaseSync, childId: string): ChildMessage[] {
+function readSessionMessages(db: DatabaseSync, sessionId: string): ChildMessage[] {
   const rows = db.prepare('select type, data from session_message where session_id = ? order by seq')
-    .all(childId) as unknown as { type: string; data: unknown }[];
+    .all(sessionId) as unknown as { type: string; data: unknown }[];
   return rows.map((row): ChildMessage => ({ type: row.type, data: parseRecord(row.data) }));
+}
+
+/** A dispatcher on the wrong model or variant would put samples from different setups into one ranking. */
+function verifyDispatcherModel(messages: readonly ChildMessage[], model: ModelIdentity): void {
+  if (messages.some((message: ChildMessage): boolean => message.type === 'model-switched')) reject('root switched model');
+  const replies = messages.filter((message: ChildMessage): boolean => message.type === 'assistant');
+  if (replies.length === 0) reject('root produced no assistant reply');
+  for (const reply of replies) {
+    if (!reply.data) reject('root reply is unreadable');
+    if (!sameModel(reply.data.model, model)) reject('root reply came from an unexpected model');
+  }
 }
 
 function verifyChildRole(child: ChildSession, messages: readonly ChildMessage[], agent: string, model: ModelIdentity): void {
@@ -157,15 +166,32 @@ function verifyChildFinished(segment: readonly ChildMessage[]): void {
   if (numberValue(record(data.time)?.completed) === undefined) reject('child final reply is not completed');
 }
 
+export interface DispatchExpectation {
+  readonly agent: string;
+  readonly modelRef: string;
+  readonly dispatcherRef: string;
+  readonly task: string;
+  readonly priorChild: string | undefined;
+}
+
+/**
+ * Attributes the turn: proves the root ran on the dispatcher model and dispatched exactly the task to one
+ * direct child that ran as the candidate agent and model and finished the turn. Anything that fails here
+ * is the harness or dispatcher's fault and must invalidate the sample, never fail the candidate.
+ * `trace` is the root trace already collected for this turn; nested sessions under the child are allowed.
+ */
 export function verifyDispatch(
-  db: DatabaseSync, rootId: string, turn: number, agent: string, modelRef: string, task: string,
-  priorChild: string | undefined,
+  db: DatabaseSync, trace: RecordedTrace, turn: number, expected: DispatchExpectation,
 ): DispatchEvidence {
+  const { agent, modelRef, dispatcherRef, task, priorChild } = expected;
   const model = parseModelRef(modelRef);
+  const dispatcherModel = parseModelRef(dispatcherRef);
   if ((turn === 1) !== (priorChild === undefined)) reject('prior child must be given exactly for follow-up turns');
-  const trace = readTrace(db, rootId, turn);
-  const child = readChild(db, rootId);
+  verifyRootTrace(trace, turn);
+  verifyDispatcherModel(readSessionMessages(db, trace.sessionId), dispatcherModel);
+  const child = readChild(db, trace.sessionId);
   if (priorChild !== undefined && child.id !== priorChild) reject('child session changed between turns');
+  if (trace.incompleteSessions.includes(child.id)) reject('child trajectory is incomplete');
 
   const dispatches = rootDispatches(trace, turn);
   if (dispatches.some((call: RecordedToolCall): boolean => call.childSessionId !== child.id)) {
@@ -173,7 +199,7 @@ export function verifyDispatch(
   }
   verifyDispatchInput(dispatches[turn - 1], agent, modelRef, task, priorChild);
 
-  const messages = readChildMessages(db, child.id);
+  const messages = readSessionMessages(db, child.id);
   verifyChildRole(child, messages, agent, model);
   verifyChildTurns(messages, turn, task);
   return { childId: child.id, inputTokens: child.tokens_input, outputTokens: child.tokens_output };
