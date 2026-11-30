@@ -1,0 +1,16 @@
+[
+  {
+    "expected": {
+      "files": [
+        { "file": "src/api/parse-order.ts", "action": "keep", "violates": [] },
+        { "file": "src/export/csv.ts", "action": "change", "violates": ["D5"] },
+        { "file": "src/notify/rules.ts", "action": "keep", "violates": [] },
+        { "file": "src/report/summary.ts", "action": "change", "violates": ["D1", "D4"] },
+        { "file": "src/search/facets.ts", "action": "keep", "violates": [] },
+        { "file": "src/storage/codec.ts", "action": "keep", "violates": [] },
+        { "file": "src/ui/status-label.ts", "action": "change", "violates": ["D1", "D3"] }
+      ],
+      "minimalChangeSet": ["src/export/csv.ts", "src/report/summary.ts", "src/ui/status-label.ts"]
+    }
+  }
+]

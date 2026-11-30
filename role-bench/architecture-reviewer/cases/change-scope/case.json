@@ -1,0 +1,8 @@
+{
+  "title": "新增枚举值：已兼容代码的最小联改范围",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一道只读架构评审题。工作目录是一个合成的 TypeScript 项目，状态定义在 src/domain/status.ts，其余模块分布在 src/ 的各子目录；变更内容与验收要求在 docs/change-request.md（每条要求有 ID）。不要修改、新增或删除任何文件，不要运行任何命令。\n\n任务：假设 docs/change-request.md 中「已定的改动」已经落地，此外不改任何代码。对 src/ 下除 src/domain/status.ts 之外的每个 .ts 文件，从代码独立判断：\n- violates：该文件保持原样时会被违反的验收要求 ID（只列因该文件自身代码而违反的要求；没有则为 []）。\n- action：violates 非空为 \"change\"，否则为 \"keep\"。\n再给出 minimalChangeSet：为满足全部验收要求，除 src/domain/status.ts 外必须一起修改的最小文件集合。\n\n输出格式：最终回复只包含一个 ```json 代码块，代码块内是一个 JSON 对象，不要有其他字段：\n{\"files\":[{\"file\":\"src/<路径>.ts\",\"action\":\"change|keep\",\"violates\":[\"D…\"]}],\"minimalChangeSet\":[\"src/<路径>.ts\"]}\n路径相对工作目录、以 src/ 开头。files 覆盖上述全部文件，按 file 字符串升序；每个 violates 按要求 ID 升序；minimalChangeSet 按字符串升序。"
+  ]
+}

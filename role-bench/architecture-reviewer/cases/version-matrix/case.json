@@ -1,0 +1,8 @@
+{
+  "title": "事件生产方与消费方混部的版本矩阵",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一道只读架构评审题。工作目录是一个合成的 TypeScript 项目：消息类型在 src/event.ts，生产方 order-api 三个版本在 src/order-api/v1|v2|v3/paid-event.ts，消费方 billing-worker 两个版本在 src/billing-worker/v1|v2/handle-paid.ts，混部规则和两笔待评估订单在 docs/rollout.md（每笔有证据 ID）。不要修改、新增或删除任何文件，不要运行任何命令。\n\n任务：对每个（订单 × 生产方版本 × 消费方版本）组合，独立从代码推导：生产方对该订单调用 buildPaidEvent，若成功，消费方对返回的消息调用 handlePaid（gateway.charge 总是 resolve）。给出：\n- result：\"charged_correctly\"（恰好调用一次 charge，金额与币种都等于订单的 amountMinor 与 currency）、\"charged_wrong\"（调用了 charge，但金额或币种与订单不同）、\"producer_rejected\"（buildPaidEvent 抛错）、\"consumer_rejected\"（handlePaid reject）。\n- charge：调用了 charge 时为 {\"amountMinor\":<整数>,\"currency\":\"CNY|USD\"}，否则为 null。\n- chain：调用链证据，按执行先后列出本次执行经过的 `// site: <ID>` 标记；某标记算作经过，当且仅当紧随其后的那条语句开始执行。\n最后给出 safePairs：对两笔订单都得到 charged_correctly 的（生产方版本, 消费方版本）组合。\n\n输出格式：最终回复只包含一个 ```json 代码块，代码块内是一个 JSON 对象，不要有其他字段：\n{\"cells\":[{\"order\":\"O…\",\"producer\":\"v1|v2|v3\",\"consumer\":\"v1|v2\",\"result\":\"…\",\"charge\":{…}|null,\"chain\":[\"<site>\"]}],\"safePairs\":[{\"producer\":\"v…\",\"consumer\":\"v…\"}]}\ncells 恰好 12 项，按 order 升序，其次 producer 升序，再次 consumer 升序；safePairs 按 producer 升序再按 consumer 升序，无则为 []。"
+  ]
+}

@@ -1,0 +1,13 @@
+[
+  {
+    "alternatives": [
+      { "upgradePlan": ["W2", "B", "R3", "W3"], "auditedPlan": { "firstUnsafeStep": "R3" } },
+      { "upgradePlan": ["R2", "W3", "B", "R3"], "auditedPlan": { "firstUnsafeStep": "R3" } }
+    ]
+  },
+  {
+    "alternatives": [
+      { "rollbackPlan": ["W2", "R", "R1"] }
+    ]
+  }
+]

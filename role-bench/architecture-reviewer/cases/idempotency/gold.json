@@ -1,0 +1,13 @@
+[
+  {
+    "expected": {
+      "scenarios": [
+        { "evidence": "Q1", "creditOutcomes": ["applied"], "appliedKeys": ["n1"], "meetsRequirement": true },
+        { "evidence": "Q2", "creditOutcomes": ["applied", "duplicate"], "appliedKeys": ["n1"], "meetsRequirement": true },
+        { "evidence": "Q3", "creditOutcomes": ["applied", "applied"], "appliedKeys": ["n1", "n2"], "meetsRequirement": false },
+        { "evidence": "Q4", "creditOutcomes": ["applied", "applied", "duplicate"], "appliedKeys": ["n1", "recon:p1"], "meetsRequirement": false }
+      ],
+      "owner": { "site": "H1", "keyField": "paymentId" }
+    }
+  }
+]

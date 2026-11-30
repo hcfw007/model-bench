@@ -1,0 +1,8 @@
+{
+  "title": "支付入账：幂等责任应落在哪一层",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一道只读架构评审题。工作目录是一个合成的 TypeScript 项目：账本接口在 src/ledger.ts（本仓库不可改），入账逻辑在 src/payment-handler.ts，webhook 入口在 src/webhook-route.ts，对账任务在 src/reconcile-job.ts，渠道语义、部署和待评估场景在 docs/payments.md（每个场景有证据 ID）。不要修改、新增或删除任何文件，不要运行任何命令。\n\n任务：\n1. 对每个场景，按当前代码推导：ledger.credit 的全部调用按发生顺序各自 resolve 的值（creditOutcomes），其中结果为 \"applied\" 的那些调用所用的 idempotencyKey（appliedKeys，按发生顺序），以及该场景是否满足 docs/payments.md 中的业务要求（meetsRequirement）。\n2. owner：在 src/ 的 `// site: <ID>` 标记中选出一个，使得只替换紧随该标记的那一条语句（其他代码与文件都不动）就能在 docs/payments.md 描述的所有情况下满足业务要求（包括同一账户有多笔不同支付的情况，不只这四个场景）；并给出替换后作为 idempotencyKey 传给 ledger.credit 的值取自 PaymentNotice 的哪个字段（keyField）。\n\n输出格式：最终回复只包含一个 ```json 代码块，代码块内是一个 JSON 对象，不要有其他字段：\n{\"scenarios\":[{\"evidence\":\"Q…\",\"creditOutcomes\":[\"applied|duplicate\"],\"appliedKeys\":[\"<key>\"],\"meetsRequirement\":true|false}],\"owner\":{\"site\":\"<ID>\",\"keyField\":\"<PaymentNotice 字段名>\"}}\nscenarios 覆盖全部场景，按证据 ID 升序。"
+  ]
+}
