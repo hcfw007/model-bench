@@ -1,0 +1,9 @@
+{
+  "name": "helpdesk-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "backfill": "node scripts/backfill-legacy.ts"
+  }
+}

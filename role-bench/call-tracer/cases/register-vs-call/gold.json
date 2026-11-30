@@ -1,0 +1,82 @@
+[
+  {
+    "expected": {
+      "subscribedToOrderPaid": [
+        {
+          "file": "src/plugins/invoice.ts",
+          "symbol": "issueInvoice",
+          "via": "on"
+        },
+        {
+          "file": "src/plugins/fraud.ts",
+          "symbol": "screenFirstOrder",
+          "via": "once"
+        },
+        {
+          "file": "src/plugins/loyalty.ts",
+          "symbol": "awardPoints",
+          "via": "on"
+        },
+        {
+          "file": "src/plugins/loyalty.ts",
+          "symbol": "notifyTierChange",
+          "via": "on"
+        }
+      ],
+      "invocations": [
+        {
+          "orderId": "o-1001",
+          "listeners": [
+            {
+              "file": "src/plugins/fraud.ts",
+              "symbol": "screenFirstOrder"
+            },
+            {
+              "file": "src/plugins/loyalty.ts",
+              "symbol": "awardPoints"
+            },
+            {
+              "file": "src/plugins/loyalty.ts",
+              "symbol": "notifyTierChange"
+            }
+          ]
+        },
+        {
+          "orderId": "o-1002",
+          "listeners": [
+            {
+              "file": "src/plugins/loyalty.ts",
+              "symbol": "awardPoints"
+            },
+            {
+              "file": "src/plugins/loyalty.ts",
+              "symbol": "notifyTierChange"
+            }
+          ]
+        }
+      ],
+      "neverInvoked": [
+        {
+          "file": "src/plugins/analytics.ts",
+          "symbol": "trackPaid",
+          "reason": "different_event_name"
+        },
+        {
+          "file": "src/plugins/email.ts",
+          "symbol": "sendReceipt",
+          "reason": "plugin_not_enabled"
+        },
+        {
+          "file": "src/plugins/invoice.ts",
+          "symbol": "issueInvoice",
+          "reason": "unsubscribed_at_boot"
+        },
+        {
+          "file": "src/plugins/invoice.ts",
+          "symbol": "voidInvoice",
+          "reason": "different_event_name"
+        }
+      ]
+    }
+  }
+]

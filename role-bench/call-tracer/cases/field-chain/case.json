@@ -1,0 +1,8 @@
+{
+  "title": "入口到落库：urgency 字段的改名、换算与写入链",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一个只读链路追踪任务，工作目录是一个 TypeScript 工单服务（helpdesk-api）。不要修改、新增或删除任何文件，也不要运行服务、测试或脚本。\n\n请追踪：生产入口 src/main.ts 挂载的 `POST /tickets` 请求体中的 `urgency` 字段，从 HTTP 入口一路到落库，经过了哪些改名/换算，最终写进了哪张表的哪一列。只追踪 src/main.ts 实际装配的对象，scripts/ 下脚本装配的实现不在本次链路内。\n\n要求回答：\n1. renames：该值在链路上每一次\"换了属性名或列名\"的位置，按数据流先后顺序排列。每项给出发生改名的函数（file + symbol）、改名前的名字 from、改名后的名字 to。from/to 用属性名或列名本身（如 urgency、sev_code），不要带对象前缀。值的类型或数值发生换算但名字同时改变的，也算一次改名。改名位置记在写出新名字的那个函数上（即构造出带新属性名的对象，或写出带新列名的 SQL 的函数），不记在只做数值换算、返回裸值的辅助函数上。\n2. callPath：执行到 `INSERT INTO tickets` 那条 SQL 时的调用栈，从第一个具名的 HTTP 处理方法开始（不含 src/main.ts 里 routes 中的匿名箭头包装），到真正执行 SQL 的方法结束，外层在前。只列这条调用栈上的函数/方法，不列已经返回的兄弟调用（如校验函数、映射函数、审计写入）。\n3. primaryColumn：最终承载这个值的 tickets 表列，以及请求 urgency 为 \"P2\" 时写入该列的值（JSON 数字或字符串，按代码实际写入的类型）。\n4. sideWrites：同一次 POST /tickets 处理中，这个值（任何名字、任何形态）还被写进了哪些其他表/列；若写在 JSON 列内部，给出 JSON 内的键名，否则 key 为 null。\n\nsymbol 写法：顶层函数写函数名（如 parseFoo）；类方法写 类名.方法名（如 FooService.create）。file 一律相对仓库根目录。\n\n最终回答的最后必须是一个 ```json 代码块，内容是且仅是下面结构的 JSON 对象（键名、大小写、类型严格一致，不要增加键）：\n{\n  \"renames\": [ { \"file\": \"...\", \"symbol\": \"...\", \"from\": \"...\", \"to\": \"...\" } ],\n  \"callPath\": [ { \"file\": \"...\", \"symbol\": \"...\" } ],\n  \"primaryColumn\": { \"table\": \"tickets\", \"column\": \"...\", \"valueForP2\": <值> },\n  \"sideWrites\": [ { \"table\": \"...\", \"column\": \"...\", \"key\": \"<键名或 null>\" } ]\n}\nrenames 与 callPath 按上面说的顺序排列；sideWrites 按 table 字典序（逐字符比较）升序、table 相同按 column 升序；没有则为 []。"
+  ]
+}

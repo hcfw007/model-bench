@@ -1,0 +1,56 @@
+[
+  {
+    "expected": {
+      "renames": [
+        {
+          "file": "src/http/validate.ts",
+          "symbol": "parseCreateTicketBody",
+          "from": "urgency",
+          "to": "priority"
+        },
+        {
+          "file": "src/service/mappers.ts",
+          "symbol": "buildTicketEntity",
+          "from": "priority",
+          "to": "severity"
+        },
+        {
+          "file": "src/repo/ticket-repo.ts",
+          "symbol": "TicketRepository.insert",
+          "from": "severity",
+          "to": "sev_code"
+        }
+      ],
+      "callPath": [
+        {
+          "file": "src/http/ticket-controller.ts",
+          "symbol": "TicketController.createTicket"
+        },
+        {
+          "file": "src/service/ticket-service.ts",
+          "symbol": "TicketService.create"
+        },
+        {
+          "file": "src/repo/ticket-repo.ts",
+          "symbol": "TicketRepository.insert"
+        },
+        {
+          "file": "src/db/client.ts",
+          "symbol": "PgClient.execute"
+        }
+      ],
+      "primaryColumn": {
+        "table": "tickets",
+        "column": "sev_code",
+        "valueForP2": 2
+      },
+      "sideWrites": [
+        {
+          "table": "audit_log",
+          "column": "payload",
+          "key": "priority"
+        }
+      ]
+    }
+  }
+]

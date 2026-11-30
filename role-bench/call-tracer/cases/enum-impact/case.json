@@ -1,0 +1,8 @@
+{
+  "title": "枚举新增成员：必要消费者与类型检查可发现性",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一个只读影响面分析任务，工作目录是一个 TypeScript 包裹追踪项目（parcel-tracking）。不要修改、新增或删除任何文件，也不要运行类型检查、测试或任何脚本。\n\n计划变更：给 src/domain/status.ts 的联合类型 ShipmentStatus 新增成员 'returned'（退回发件人）。业务规则已拍板：\n- 'returned' 只能从 'in_transit' 转入，是终态（之后不能再转移）。\n- 承运商 webhook 会上报 status=returned，服务必须接受。\n- 'returned' 要发短信，也要发推送（推送标题为 \"Returned\"）。\n- SLA 报表把 'returned' 归入 'breached'。\n- 前端徽标显示为 label \"Returned\"、color \"orange\"。\n\n请找出为满足上述规则**必须修改**的全部消费点（不含 ShipmentStatus 定义本身），并判断每一处在只给联合类型加成员、其他代码不动时，`npm run typecheck`（按仓库 tsconfig.json）会不会报错：\n- \"compile_error\"：该处会产生类型错误，类型检查能发现\n- \"silent_runtime\"：类型检查通过，但运行时行为不满足上述规则\n\n不需要修改的地方（逻辑对任意状态值都正确，或与 ShipmentStatus 无关的代码）不要列出。\n\n以\"最小承载声明\"标识消费点：file 是相对仓库根目录的路径；symbol 是需要改的那个顶层声明的名字（函数名或常量名，包括未导出的模块级常量），同一声明内需要改多处也只算一项。\n\n最终回答的最后必须是一个 ```json 代码块，内容是且仅是下面结构的 JSON 对象（键名、大小写、类型严格一致，不要增加键）：\n{\n  \"mustChange\": [ { \"file\": \"...\", \"symbol\": \"...\", \"detection\": \"<compile_error 或 silent_runtime>\" } ]\n}\nmustChange 按 file 字典序（逐字符比较）升序排列，file 相同时按 symbol 字典序升序。"
+  ]
+}

@@ -1,0 +1,53 @@
+[
+  {
+    "expected": {
+      "mustChange": [
+        {
+          "file": "src/api/parse-status.ts",
+          "symbol": "ACCEPTED",
+          "detection": "silent_runtime"
+        },
+        {
+          "file": "src/domain/status.ts",
+          "symbol": "TERMINAL_STATUSES",
+          "detection": "silent_runtime"
+        },
+        {
+          "file": "src/domain/transitions.ts",
+          "symbol": "isTerminal",
+          "detection": "silent_runtime"
+        },
+        {
+          "file": "src/domain/transitions.ts",
+          "symbol": "nextStatuses",
+          "detection": "compile_error"
+        },
+        {
+          "file": "src/notify/should-notify.ts",
+          "symbol": "shouldNotify",
+          "detection": "silent_runtime"
+        },
+        {
+          "file": "src/notify/templates.ts",
+          "symbol": "PUSH_TITLES",
+          "detection": "silent_runtime"
+        },
+        {
+          "file": "src/notify/templates.ts",
+          "symbol": "SMS_TEMPLATES",
+          "detection": "compile_error"
+        },
+        {
+          "file": "src/reports/sla.ts",
+          "symbol": "slaBucket",
+          "detection": "compile_error"
+        },
+        {
+          "file": "web/src/status-badge.ts",
+          "symbol": "BADGE_STYLES",
+          "detection": "compile_error"
+        }
+      ]
+    }
+  }
+]

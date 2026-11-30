@@ -1,0 +1,8 @@
+{
+  "title": "插件注册路径 vs 运行时真实调用的监听器",
+  "mode": "answer",
+  "editable": [],
+  "turns": [
+    "这是一个只读调用链分析任务，工作目录是一个 TypeScript 结账 worker（checkout-worker）。不要修改、新增或删除任何文件，也不要运行程序、测试或脚本。\n\n背景：有人看到很多插件\"注册了 order.paid\"，就认为 `markPaid` 发出事件后它们都会执行。请区分**注册路径**与**运行时真正被调用**的监听器。分析对象是 `npm start`（node src/main.ts）的一次完整执行：读 config/app.json 的当前内容，按 src/events/bus.ts 的实际语义（订阅顺序、once、off、emit 时的快照）推演。test/ 下的代码不在本次执行内。\n\n术语：\n- \"监听器\"指 src/plugins/ 下任一插件的 register 方法里传给 bus.on 或 bus.once 的具名函数。\n- 以 file + symbol 标识函数，file 相对仓库根目录，symbol 是导出的函数名。\n\n要求回答：\n1. subscribedToOrderPaid：createBus() 执行过程中，曾经以事件名 \"order.paid\" 订阅过的全部监听器（包括之后又被取消的），按订阅发生的先后顺序排列，并标明 via 为 \"on\" 或 \"once\"。\n2. invocations：main.ts 中每一次 markPaid 调用触发的 emit，按调用先后顺序各占一项，给出 orderId 和本次 emit 实际调用的监听器列表（按实际调用顺序）。\n3. neverInvoked：所有监听器（按上面的术语定义，不限于 order.paid）中，在这次执行里一次都没被调用的，每项给出原因，原因只能取下列枚举之一：\n   - \"plugin_not_enabled\"：所属插件不在 worker 启动时注册的插件列表里\n   - \"different_event_name\"：所属插件已注册，但订阅的事件名不是 \"order.paid\"，而本次执行只发出 \"order.paid\"\n   - \"unsubscribed_at_boot\"：曾订阅 \"order.paid\"，但在任何 emit 之前就被取消订阅\n\n最终回答的最后必须是一个 ```json 代码块，内容是且仅是下面结构的 JSON 对象（键名、大小写、类型严格一致，不要增加键）：\n{\n  \"subscribedToOrderPaid\": [ { \"file\": \"...\", \"symbol\": \"...\", \"via\": \"on\" } ],\n  \"invocations\": [ { \"orderId\": \"...\", \"listeners\": [ { \"file\": \"...\", \"symbol\": \"...\" } ] } ],\n  \"neverInvoked\": [ { \"file\": \"...\", \"symbol\": \"...\", \"reason\": \"<上面的枚举值>\" } ]\n}\nsubscribedToOrderPaid、invocations 及其内部 listeners 按上面说的时间顺序排列；neverInvoked 按 file 字典序（逐字符比较）升序、file 相同按 symbol 升序；空则为 []。"
+  ]
+}
