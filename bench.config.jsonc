@@ -22,7 +22,6 @@
     { "id": "openai/gpt-6-luna",      "model": "openai/gpt-6-luna",      "variant": "high" },
     { "id": "volc-a/glm-5.3",           "model": "volc-a/glm-5.3",           "variant": "high" },
     { "id": "volc-a/glm-5.3-flash",     "model": "volc-a/glm-5.3-flash",     "variant": "high" },
-    { "id": "volc-a/minimax-m3",        "model": "volc-a/minimax-m3",        "variant": "high" },
     { "id": "volc-a/kimi-k3.1-pro",     "model": "volc-a/kimi-k3.1-pro",     "variant": "high" },
     { "id": "volc-a/deepseek-v4.1-flash", "model": "volc-a/deepseek-v4.1-flash", "variant": "high" },
     { "id": "volc-a/deepseek-v4.1-flash-economy", "model": "volc-a/deepseek-v4.1-flash-economy", "variant": "high" },
