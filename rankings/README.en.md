@@ -5,6 +5,8 @@
 Historical results for model-bench. Each version corresponds to a frozen set of cases
 and weights. Scores are not comparable across versions.
 
+**Role selection (separate from the main rankings):** [2026-12-03 · direct-v1, seven models across nine roles](roles-direct-20261203.md).
+
 ## Version rules
 
 | Change | Action |
