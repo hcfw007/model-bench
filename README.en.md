@@ -134,7 +134,7 @@ scoring stays out of this benchmark. See `judges/README.md`.
 
 ## Subagent role benchmarks
 
-[`role-bench/`](role-bench/README.md) compares models **within a role**. Keep the dispatcher and instructions fixed; verify the candidate model from the child session. The nine synthetic suites are separate from the 33-case v1.1 ranking.
+[`role-bench/`](role-bench/README.md) compares models **within a role**. The runner sends each turn directly to the candidate, using the same snapshot of role instructions, permissions, prompts and starter files. Only matching protocols and snapshots share a ranking. The nine suites are separate from the 33-case v1.1 ranking.
 
 | Work | Role suites |
 |---|---|
