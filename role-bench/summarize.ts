@@ -2,7 +2,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROLE_PATTERN = /^[\w-]+$/;
+const CASE_NAME_PATTERN = /^[\w-]+$/;
 const CATEGORY_PATTERN = /^[a-z_]+$/;
+const SNAPSHOT_DIGEST_PATTERN = /^[0-9a-f]{64}$/;
+/** Pre-protocol samples carry no `protocol` field; they are graded against the live case.json files. */
+const LEGACY_PROTOCOL = 'legacy';
+/** Direct runs carry their own snapshot digest and case catalog; the live case.json files are never consulted. */
+const DIRECT_PROTOCOL = 'direct-v1';
+const CATALOG_ENTRY_KEYS: ReadonlySet<string> = new Set(['name', 'turnCount', 'group']);
 const PROCESS_STATUSES = ['exited', 'timeout', 'error'] as const;
 const GENERAL_ASSISTANT = 'general-assistant';
 const GROUP_WEIGHTS = { review: 0.45, release: 0.35, diagnosis: 0.2 } as const;
@@ -14,6 +21,8 @@ const EXIT_USAGE = 64;
 
 type Verdict = 'pass' | 'fail' | 'invalid';
 type CaseGroup = keyof typeof GROUP_WEIGHTS;
+type Protocol = typeof LEGACY_PROTOCOL | typeof DIRECT_PROTOCOL;
+const PROTOCOL_ORDER: readonly Protocol[] = [LEGACY_PROTOCOL, DIRECT_PROTOCOL];
 
 interface CaseSpec {
   readonly name: string;
@@ -36,15 +45,39 @@ interface TurnRecord {
   readonly durationMs: number | undefined;
 }
 
-interface Sample {
+interface SampleBody {
   readonly caseName: string;
   readonly candidateRef: string | null;
-  readonly dispatcherRef: string | null;
   readonly verdict: Verdict;
   readonly category: string | undefined;
   readonly totalDurationMs: number;
   readonly turns: readonly TurnRecord[];
 }
+
+interface LegacySample extends SampleBody {
+  readonly protocol: typeof LEGACY_PROTOCOL;
+  readonly dispatcherRef: string | null;
+}
+
+interface DirectSample extends SampleBody {
+  readonly protocol: typeof DIRECT_PROTOCOL;
+  readonly snapshotDigest: string | null;
+  readonly caseCatalog: readonly CaseSpec[] | null;
+}
+
+type Sample = LegacySample | DirectSample;
+
+interface LoadedSamples {
+  /** Live case.json files; loaded only when legacy samples are present. */
+  readonly liveCases: readonly CaseSpec[] | null;
+  readonly snapshots: ReadonlyMap<string, readonly CaseSpec[]>;
+  readonly samples: readonly Sample[];
+}
+
+/** Legacy groups are keyed by dispatcher; direct groups by snapshot, with no dispatcher at all. */
+type GroupIdentity =
+  | { readonly protocol: typeof LEGACY_PROTOCOL; readonly snapshotDigest: null; readonly dispatcherRef: string }
+  | { readonly protocol: typeof DIRECT_PROTOCOL; readonly snapshotDigest: string };
 
 interface SuccessTokens {
   readonly input: number | null;
@@ -72,9 +105,10 @@ interface CaseSummary {
   readonly successTokens: readonly SuccessTokens[];
 }
 
-interface GroupSummary {
+type GroupSummary = GroupIdentity & GroupBody;
+
+interface GroupBody {
   readonly candidateRef: string;
-  readonly dispatcherRef: string;
   readonly status: 'complete' | 'incomplete';
   readonly incompleteReasons: readonly string[];
   readonly repeats: number | null;
@@ -90,12 +124,11 @@ interface RankingEntry {
   readonly tied: boolean;
 }
 
-interface RankingBoard {
-  readonly dispatcherRef: string;
+type RankingBoard = GroupIdentity & {
   readonly repeats: number;
   readonly scoreScale: typeof SCORE_SCALE;
   readonly entries: readonly RankingEntry[];
-}
+};
 
 /** Messages name only files and fields; raw values never reach stderr. */
 class InputError extends Error {}
@@ -133,7 +166,7 @@ function optionalBoolean(value: unknown, where: string): boolean | undefined {
   fail(`${where}: expected a boolean`);
 }
 
-function loadCases(role: string, roleDir: string): readonly CaseSpec[] {
+function loadLiveCases(role: string, roleDir: string): readonly CaseSpec[] {
   const casesDir = join(roleDir, 'cases');
   if (!existsSync(casesDir)) fail(`role ${role}: cases directory not found`);
   const names = readdirSync(casesDir).filter((name) => statSync(join(casesDir, name)).isDirectory()).sort();
@@ -147,6 +180,39 @@ function loadCases(role: string, roleDir: string): readonly CaseSpec[] {
     if (typeof group !== 'string' || !Object.hasOwn(GROUP_WEIGHTS, group)) fail(`${where}: invalid group`);
     return { name, turnCount: turns.length, group: group as CaseGroup };
   });
+}
+
+function parseCatalogEntry(role: string, value: unknown, where: string): CaseSpec {
+  const entry = asRecord(value, where);
+  if (Object.keys(entry).some((key) => !CATALOG_ENTRY_KEYS.has(key))) fail(`${where}: unknown field`);
+  const { name, turnCount, group } = entry;
+  if (typeof name !== 'string' || !CASE_NAME_PATTERN.test(name)) fail(`${where}.name: invalid`);
+  if (!Number.isSafeInteger(turnCount) || (turnCount as number) < 1) fail(`${where}.turnCount: expected a positive integer`);
+  if (role !== GENERAL_ASSISTANT) {
+    if (group !== undefined) fail(`${where}.group: only ${GENERAL_ASSISTANT} cases carry a group`);
+    return { name, turnCount: turnCount as number, group: undefined };
+  }
+  if (typeof group !== 'string' || !Object.hasOwn(GROUP_WEIGHTS, group)) fail(`${where}.group: invalid`);
+  return { name, turnCount: turnCount as number, group: group as CaseGroup };
+}
+
+/** Returns the catalog sorted by name so that order alone never makes two snapshots look different. */
+function parseCaseCatalog(role: string, value: unknown, where: string): readonly CaseSpec[] {
+  if (!Array.isArray(value) || value.length === 0) fail(`${where}: expected a non-empty array`);
+  const catalog = value
+    .map((entry: unknown, index) => parseCatalogEntry(role, entry, `${where}[${index}]`))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (new Set(catalog.map(({ name }) => name)).size !== catalog.length) fail(`${where}: duplicate case name`);
+  if (role === GENERAL_ASSISTANT) {
+    const missing = (Object.keys(GROUP_WEIGHTS) as CaseGroup[]).filter((group) => !catalog.some((spec) => spec.group === group));
+    if (missing.length > 0) fail(`${where}: no case for group ${missing.join(', ')}`);
+  }
+  return catalog;
+}
+
+function sameCatalog(a: readonly CaseSpec[], b: readonly CaseSpec[]): boolean {
+  return a.length === b.length && a.every((spec, index) =>
+    spec.name === b[index].name && spec.turnCount === b[index].turnCount && spec.group === b[index].group);
 }
 
 function parseChecks(value: unknown, where: string): readonly TurnCheck[] | undefined {
@@ -193,34 +259,101 @@ function parseVerdict(sample: Record<string, unknown>, file: string): Pick<Sampl
   return { verdict, category };
 }
 
-function parseSample(role: string, cases: readonly CaseSpec[], file: string, value: unknown): Sample {
-  const sample = asRecord(value, file);
-  if (sample.role !== role) fail(`${file}: belongs to a different role`);
-  const spec = cases.find(({ name }) => name === sample.case);
-  if (!spec) fail(`${file}: case is not in this role's case list`);
-  const { verdict, category } = parseVerdict(sample, file);
-  const candidateRef = nullableRef(sample.candidateRef, `${file}.candidateRef`);
-  const dispatcherRef = nullableRef(sample.dispatcherRef, `${file}.dispatcherRef`);
-  if (verdict !== 'invalid' && (candidateRef === null || dispatcherRef === null)) fail(`${file}: graded sample lacks refs`);
-  const totalDurationMs = optionalCount(sample.totalDurationMs, `${file}.totalDurationMs`);
-  if (totalDurationMs === undefined) fail(`${file}.totalDurationMs: missing`);
+/**
+ * A missing `protocol` means legacy only when no direct-run field is present either:
+ * a direct sample that lost its protocol tag must never be graded against the live case list.
+ */
+function parseProtocol(sample: Record<string, unknown>, file: string): Protocol {
+  if (sample.protocol === DIRECT_PROTOCOL) return DIRECT_PROTOCOL;
+  if (sample.protocol !== undefined) fail(`${file}.protocol: unknown`);
+  if (Object.hasOwn(sample, 'snapshotDigest') || Object.hasOwn(sample, 'caseCatalog')) {
+    fail(`${file}: carries direct-run fields without protocol ${DIRECT_PROTOCOL}`);
+  }
+  return LEGACY_PROTOCOL;
+}
+
+function parseSnapshotDigest(value: unknown, where: string): string | null {
+  if (value === null || (typeof value === 'string' && SNAPSHOT_DIGEST_PATTERN.test(value))) return value;
+  fail(`${where}: expected 64 lowercase hex characters or null`);
+}
+
+function parseTurns(sample: Record<string, unknown>, spec: CaseSpec | null, verdict: Verdict, file: string): readonly TurnRecord[] {
   if (!Array.isArray(sample.turns)) fail(`${file}.turns: expected an array`);
   const turns = sample.turns.map((turn: unknown, index) => parseTurn(turn, `${file}.turns[${index}]`));
-  if (turns.length > spec.turnCount || turns.some(({ turn }, index) => turn !== index + 1)) {
-    fail(`${file}.turns: out of order or more turns than the case defines`);
-  }
+  if (turns.some(({ turn }, index) => turn !== index + 1)) fail(`${file}.turns: out of order`);
+  if (spec === null) return turns;
+  if (turns.length > spec.turnCount) fail(`${file}.turns: more turns than the case defines`);
   if (verdict === 'pass' && (turns.length !== spec.turnCount || !turns.every(turnPassed))) {
     fail(`${file}: passing sample has an incomplete or failing turn`);
   }
-  return { caseName: spec.name, candidateRef, dispatcherRef, verdict, category, totalDurationMs, turns };
+  return turns;
 }
 
-function loadSamples(role: string, cases: readonly CaseSpec[], resultDir: string): readonly Sample[] {
+function findCase(catalog: readonly CaseSpec[], caseName: unknown, file: string, listName: string): CaseSpec {
+  const spec = catalog.find(({ name }) => name === caseName);
+  if (!spec) fail(`${file}: case is not in ${listName}`);
+  return spec;
+}
+
+function parseBody(
+  sample: Record<string, unknown>, spec: CaseSpec | null, caseName: string, file: string,
+): SampleBody {
+  const { verdict, category } = parseVerdict(sample, file);
+  const candidateRef = nullableRef(sample.candidateRef, `${file}.candidateRef`);
+  if (verdict !== 'invalid' && candidateRef === null) fail(`${file}: graded sample lacks candidateRef`);
+  const totalDurationMs = optionalCount(sample.totalDurationMs, `${file}.totalDurationMs`);
+  if (totalDurationMs === undefined) fail(`${file}.totalDurationMs: missing`);
+  const turns = parseTurns(sample, spec, verdict, file);
+  return { caseName, candidateRef, verdict, category, totalDurationMs, turns };
+}
+
+function parseLegacySample(sample: Record<string, unknown>, liveCases: readonly CaseSpec[], file: string): LegacySample {
+  const spec = findCase(liveCases, sample.case, file, "this role's case list");
+  const body = parseBody(sample, spec, spec.name, file);
+  const dispatcherRef = nullableRef(sample.dispatcherRef, `${file}.dispatcherRef`);
+  if (body.verdict !== 'invalid' && dispatcherRef === null) fail(`${file}: graded sample lacks dispatcherRef`);
+  return { ...body, protocol: LEGACY_PROTOCOL, dispatcherRef };
+}
+
+/** Invalid direct samples may lack both snapshot fields; a graded one must carry both. */
+function parseDirectSample(role: string, sample: Record<string, unknown>, file: string): DirectSample {
+  if (sample.dispatcherRef !== null) fail(`${file}.dispatcherRef: direct runs have no dispatcher`);
+  const snapshotDigest = parseSnapshotDigest(sample.snapshotDigest, `${file}.snapshotDigest`);
+  const caseCatalog = sample.caseCatalog === null ? null : parseCaseCatalog(role, sample.caseCatalog, `${file}.caseCatalog`);
+  if ((snapshotDigest === null) !== (caseCatalog === null)) fail(`${file}: snapshotDigest and caseCatalog must both be set or both null`);
+  if (typeof sample.case !== 'string' || !CASE_NAME_PATTERN.test(sample.case)) fail(`${file}.case: invalid`);
+  const spec = caseCatalog === null ? null : findCase(caseCatalog, sample.case, file, 'its caseCatalog');
+  const body = parseBody(sample, spec, sample.case, file);
+  if (body.verdict !== 'invalid' && snapshotDigest === null) fail(`${file}: graded sample lacks snapshotDigest`);
+  return { ...body, protocol: DIRECT_PROTOCOL, snapshotDigest, caseCatalog };
+}
+
+/** One digest names one case catalog; a disagreement means the samples cannot be scored together. */
+function collectSnapshots(samples: readonly Sample[]): ReadonlyMap<string, readonly CaseSpec[]> {
+  const snapshots = new Map<string, readonly CaseSpec[]>();
+  for (const sample of samples) {
+    if (sample.protocol !== DIRECT_PROTOCOL || sample.snapshotDigest === null || sample.caseCatalog === null) continue;
+    const known = snapshots.get(sample.snapshotDigest);
+    if (known === undefined) snapshots.set(sample.snapshotDigest, sample.caseCatalog);
+    else if (!sameCatalog(known, sample.caseCatalog)) fail(`snapshot ${sample.snapshotDigest}: caseCatalog differs between samples`);
+  }
+  return snapshots;
+}
+
+function loadSamples(role: string, resultDir: string): LoadedSamples {
   if (!existsSync(resultDir) || !statSync(resultDir).isDirectory()) fail('result directory not found');
   const files = readdirSync(resultDir).filter((name) => name.endsWith('.json')).sort();
   if (files.length === 0) fail('result directory has no *.json samples');
+  let liveCases: readonly CaseSpec[] | null = null;
   // Samples carry no run ID, so identical files are legitimate; operators save each sample exactly once.
-  return files.map((file) => parseSample(role, cases, file, readJson(join(resultDir, file), file)));
+  const samples = files.map((file): Sample => {
+    const sample = asRecord(readJson(join(resultDir, file), file), file);
+    if (sample.role !== role) fail(`${file}: belongs to a different role`);
+    if (parseProtocol(sample, file) === DIRECT_PROTOCOL) return parseDirectSample(role, sample, file);
+    liveCases ??= loadLiveCases(role, join(import.meta.dirname, role));
+    return parseLegacySample(sample, liveCases, file);
+  });
+  return { liveCases, snapshots: collectSnapshots(samples), samples };
 }
 
 function turnPassed(record: TurnRecord): boolean {
@@ -324,14 +457,14 @@ function scoreFor(role: string, summaries: readonly CaseSummary[]): Pick<GroupSu
 }
 
 function summarizeGroup(
-  role: string, cases: readonly CaseSpec[], candidateRef: string, dispatcherRef: string, samples: readonly Sample[],
+  role: string, cases: readonly CaseSpec[], identity: GroupIdentity, candidateRef: string, samples: readonly Sample[],
 ): GroupSummary {
   const summaries = cases.map((spec) => summarizeCase(spec, samples.filter(({ caseName }) => caseName === spec.name)));
   const reasons = incompleteReasons(summaries);
   const complete = reasons.length === 0;
   return {
+    ...identity,
     candidateRef,
-    dispatcherRef,
     status: complete ? 'complete' : 'incomplete',
     incompleteReasons: reasons,
     repeats: complete ? summaries[0].valid : null,
@@ -340,52 +473,121 @@ function summarizeGroup(
   };
 }
 
-function summarize(role: string, cases: readonly CaseSpec[], samples: readonly Sample[]): object {
-  const buckets = new Map<string, { candidateRef: string; dispatcherRef: string; samples: Sample[] }>();
+/** Null when the sample cannot be tied to one candidate under one comparable setup. */
+function identityOf(sample: Sample): GroupIdentity | null {
+  if (sample.candidateRef === null) return null;
+  if (sample.protocol === LEGACY_PROTOCOL) {
+    return sample.dispatcherRef === null
+      ? null
+      : { protocol: LEGACY_PROTOCOL, snapshotDigest: null, dispatcherRef: sample.dispatcherRef };
+  }
+  return sample.snapshotDigest === null ? null : { protocol: DIRECT_PROTOCOL, snapshotDigest: sample.snapshotDigest };
+}
+
+/** The setup a board is comparable within: dispatcher for legacy runs, snapshot for direct runs. */
+function setupKey(identity: GroupIdentity): string {
+  return identity.protocol === LEGACY_PROTOCOL ? identity.dispatcherRef : identity.snapshotDigest;
+}
+
+function compareIdentity(a: GroupIdentity, b: GroupIdentity): number {
+  return PROTOCOL_ORDER.indexOf(a.protocol) - PROTOCOL_ORDER.indexOf(b.protocol) || setupKey(a).localeCompare(setupKey(b));
+}
+
+function catalogFor(identity: GroupIdentity, loaded: LoadedSamples): readonly CaseSpec[] {
+  const catalog = identity.protocol === LEGACY_PROTOCOL ? loaded.liveCases : loaded.snapshots.get(identity.snapshotDigest);
+  if (!catalog) fail(`${identity.protocol} group: case catalog unavailable`);
+  return catalog;
+}
+
+interface Bucket {
+  readonly identity: GroupIdentity;
+  readonly candidateRef: string;
+  readonly samples: Sample[];
+}
+
+function bucketSamples(samples: readonly Sample[]): { buckets: readonly Bucket[]; unattributed: readonly Sample[] } {
+  const buckets = new Map<string, Bucket>();
   const unattributed: Sample[] = [];
   for (const sample of samples) {
-    const { candidateRef, dispatcherRef } = sample;
-    if (candidateRef === null || dispatcherRef === null) {
+    const identity = identityOf(sample);
+    if (identity === null || sample.candidateRef === null) {
       unattributed.push(sample);
       continue;
     }
-    const key = JSON.stringify([candidateRef, dispatcherRef]);
-    const bucket = buckets.get(key) ?? { candidateRef, dispatcherRef, samples: [] };
+    const key = JSON.stringify([identity.protocol, setupKey(identity), sample.candidateRef]);
+    const bucket = buckets.get(key) ?? { identity, candidateRef: sample.candidateRef, samples: [] };
     bucket.samples.push(sample);
     buckets.set(key, bucket);
   }
-  const groups = [...buckets.values()]
-    .sort((a, b) => a.dispatcherRef.localeCompare(b.dispatcherRef) || a.candidateRef.localeCompare(b.candidateRef))
-    .map((bucket) => summarizeGroup(role, cases, bucket.candidateRef, bucket.dispatcherRef, bucket.samples));
+  const sorted = [...buckets.values()]
+    .sort((a, b) => compareIdentity(a.identity, b.identity) || a.candidateRef.localeCompare(b.candidateRef));
+  return { buckets: sorted, unattributed };
+}
+
+function liveCaseList(cases: readonly CaseSpec[]): readonly object[] {
+  return cases.map(({ name, group }) => (group ? { case: name, group } : { case: name }));
+}
+
+function catalogCaseList(cases: readonly CaseSpec[]): readonly object[] {
+  return cases.map(({ name, turnCount, group }) => (group ? { case: name, turnCount, group } : { case: name, turnCount }));
+}
+
+/** Unattributed invalid samples are reported per protocol and snapshot, never folded into any group or board. */
+function unattributedInvalid(samples: readonly Sample[]): readonly object[] {
+  const tallies = new Map<string, { protocol: Protocol; snapshotDigest: string | null; case: string; categories: string[] }>();
+  for (const sample of samples) {
+    const snapshotDigest = sample.protocol === DIRECT_PROTOCOL ? sample.snapshotDigest : null;
+    const key = JSON.stringify([sample.protocol, snapshotDigest, sample.caseName]);
+    const tally = tallies.get(key) ?? { protocol: sample.protocol, snapshotDigest, case: sample.caseName, categories: [] };
+    if (sample.category !== undefined) tally.categories.push(sample.category);
+    tallies.set(key, tally);
+  }
+  return [...tallies.values()]
+    .sort((a, b) => PROTOCOL_ORDER.indexOf(a.protocol) - PROTOCOL_ORDER.indexOf(b.protocol)
+      || (a.snapshotDigest ?? '').localeCompare(b.snapshotDigest ?? '') || a.case.localeCompare(b.case))
+    .map(({ categories, ...where }) => ({ ...where, count: categories.length, categories: countBy(categories) }));
+}
+
+function summarize(role: string, loaded: LoadedSamples): object {
+  const { buckets, unattributed } = bucketSamples(loaded.samples);
+  const groups = buckets.map((bucket) =>
+    summarizeGroup(role, catalogFor(bucket.identity, loaded), bucket.identity, bucket.candidateRef, bucket.samples));
   return {
     role,
-    cases: cases.map(({ name, group }) => (group ? { case: name, group } : { case: name })),
+    ...(loaded.liveCases ? { cases: liveCaseList(loaded.liveCases) } : {}),
+    snapshots: [...loaded.snapshots.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([snapshotDigest, cases]) => ({ protocol: DIRECT_PROTOCOL, snapshotDigest, cases: catalogCaseList(cases) })),
     ...(role === GENERAL_ASSISTANT ? { groupWeights: GROUP_WEIGHTS } : {}),
     scoreScale: SCORE_SCALE,
     rankings: rankBoards(groups),
     groups,
-    unattributedInvalid: cases.map(({ name }) => {
-      const matching = unattributed.filter(({ caseName }) => caseName === name);
-      return { case: name, count: matching.length, categories: countBy(matching.map(({ category }) => category)) };
-    }).filter(({ count }) => count > 0),
+    unattributedInvalid: unattributedInvalid(unattributed),
   };
 }
 
-/** Boards never mix dispatchers or repeat counts; only complete groups carry a comparable score. */
+/** Boards never mix protocols, dispatchers, snapshots or repeat counts; only complete groups carry a comparable score. */
 function rankBoards(groups: readonly GroupSummary[]): readonly RankingBoard[] {
-  const boards = new Map<string, { dispatcherRef: string; repeats: number; groups: GroupSummary[] }>();
+  const boards = new Map<string, { identity: GroupIdentity; repeats: number; groups: GroupSummary[] }>();
   for (const group of groups) {
     if (group.status !== 'complete' || group.repeats === null || group.score === null) continue;
-    const key = JSON.stringify([group.dispatcherRef, group.repeats]);
-    const board = boards.get(key) ?? { dispatcherRef: group.dispatcherRef, repeats: group.repeats, groups: [] };
+    const identity = identityFields(group);
+    const key = JSON.stringify([identity.protocol, setupKey(identity), group.repeats]);
+    const board = boards.get(key) ?? { identity, repeats: group.repeats, groups: [] };
     board.groups.push(group);
     boards.set(key, board);
   }
   return [...boards.values()]
-    .sort((a, b) => a.dispatcherRef.localeCompare(b.dispatcherRef) || a.repeats - b.repeats)
-    .map(({ dispatcherRef, repeats, groups: members }) => ({
-      dispatcherRef, repeats, scoreScale: SCORE_SCALE, entries: rankEntries(members),
+    .sort((a, b) => compareIdentity(a.identity, b.identity) || a.repeats - b.repeats)
+    .map(({ identity, repeats, groups: members }) => ({
+      ...identity, repeats, scoreScale: SCORE_SCALE, entries: rankEntries(members),
     }));
+}
+
+function identityFields(group: GroupSummary): GroupIdentity {
+  return group.protocol === LEGACY_PROTOCOL
+    ? { protocol: LEGACY_PROTOCOL, snapshotDigest: null, dispatcherRef: group.dispatcherRef }
+    : { protocol: DIRECT_PROTOCOL, snapshotDigest: group.snapshotDigest };
 }
 
 /** Standard competition ranking: tied scores share a rank and the next rank skips (1, 1, 3). */
@@ -411,9 +613,8 @@ function main(argv: readonly string[]): number {
   try {
     const roleDir = join(import.meta.dirname, role);
     if (!existsSync(roleDir) || !statSync(roleDir).isDirectory()) fail(`unknown role: ${role}`);
-    const cases = loadCases(role, roleDir);
-    const samples = loadSamples(role, cases, resolve(resultDir));
-    process.stdout.write(`${JSON.stringify(summarize(role, cases, samples), null, 2)}\n`);
+    const loaded = loadSamples(role, resolve(resultDir));
+    process.stdout.write(`${JSON.stringify(summarize(role, loaded), null, 2)}\n`);
     return 0;
   } catch (error: unknown) {
     const message = error instanceof InputError ? error.message : 'unexpected error while reading inputs';
