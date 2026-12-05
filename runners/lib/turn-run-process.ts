@@ -31,13 +31,15 @@ function terminateDescendants(pid: number): void {
 export function runTurnProcess(
   executable: string, cwd: string, scratchLog: string, sessionArgs: string[],
   modelRef: string, prompt: string, timeoutSec: number,
+  /** Direct role runs supply a complete isolated environment; other callers inherit the current one. */
+  environment: Readonly<NodeJS.ProcessEnv> = process.env,
 ): TurnProcess {
   if (process.getuid?.() === 0 || process.geteuid?.() === 0) {
     throw new Error('Refusing to start OpenCode as root');
   }
   const startedAt = Date.now();
   const args = ['run', '--auto', '--standalone', ...sessionArgs, '-m', modelRef, prompt];
-  const env = { ...process.env, PWD: cwd, OPENCODE_BENCH: '1' };
+  const env = { ...environment, PWD: cwd, OPENCODE_BENCH: '1' };
   const stderr = openSync(scratchLog, 'w+', 0o600);
   try {
     const detach = process.platform !== 'win32';

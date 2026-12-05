@@ -35,7 +35,7 @@ function listCaseNames(suiteDir: string): string[] {
 function main(argv: readonly string[]): number {
   const [role, ...rest] = argv;
   if (!isRoleName(role)) {
-    process.stderr.write(`usage: node role-bench/run.ts <${Object.keys(ROLE_MODES).join('|')}> --case <id> --model <id> --dispatcher <id> --run\n`);
+    process.stderr.write(`usage: node role-bench/run.ts <${Object.keys(ROLE_MODES).join('|')}> --case <id> --model <id> [--expect-snapshot <sha256>] --run\n`);
     return EXIT_USAGE;
   }
   const suiteDir = join(import.meta.dirname, role);

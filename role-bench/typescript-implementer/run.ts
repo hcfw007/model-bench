@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -12,15 +12,19 @@ import { collectTrace, type RecordedToolCall, type RecordedTrace } from '../../r
 import { findSessionByTitle, runTurnProcess } from '../../runners/lib/turn-run-process.ts';
 import type { TurnProcess } from '../../runners/lib/turn-run-types.ts';
 import { gradeAnswer, parseGold, type AnswerFailure, type GoldTurn } from '../answer-grade.ts';
+import { directEnvironment } from '../direct-env.ts';
 import { isReadOnlyCallAllowed, READ_ONLY_TOOLS } from '../read-only-tools.ts';
+import { freezeRole, gradingSettingsOf, type CaseCatalogEntry, type FrozenRole } from '../snapshot.ts';
 import { checkScope, gradeCheckpoint, gradeGoCheckpoint, prepareCase, type CheckpointGrade } from './checkpoint.ts';
-import { verifyDispatch, type ChildFinish, type DispatchEvidence } from './evidence.ts';
+import { usedDisallowedTool, verifyDirectTurn, type DirectEvidence, type TurnFinish } from './evidence.ts';
 
 const ROLE = 'typescript-implementer';
-const CASES = ['filter', 'settlement', 'adapter', 'drain'] as const;
+const PROTOCOL = 'direct-v1';
 const CASE_MODES = ['edit', 'answer', 'go', 'scripted'] as const;
-const AGENT_PATTERN = /^[\w.-]+$/;
-const AGENT_ENV_PREFIX = 'ROLE_BENCH_AGENT';
+const CASE_NAME_PATTERN = /^[\w-]+$/;
+const SNAPSHOT_DIGEST_PATTERN = /^[0-9a-f]{64}$/;
+/** Flags of the retired dispatcher protocol; named so a stale command fails loudly instead of as a typo. */
+const RETIRED_FLAGS: readonly string[] = ['--dispatcher'];
 const MIN_NODE_MAJOR = 24;
 const READ_TOOL = 'read';
 /** `subagent` is the current dispatch tool; `task` is its name in older OpenCode builds. */
@@ -31,17 +35,15 @@ const EXIT_USAGE = 64;
 
 /** Candidate-attributable failures; every other category marks the sample as invalid evidence. */
 const FAIL_CATEGORIES = [
-  'forbidden_command', 'child_delegated', 'tool_violation', 'no_final_answer', 'scope_violation', 'checks_failed',
+  'forbidden_command', 'delegated', 'tool_violation', 'no_final_answer', 'scope_violation', 'checks_failed',
 ] as const;
 const INVALID_CATEGORIES = [
-  'node_version', 'agent_config', 'model_config', 'case_config', 'gold_invalid', 'prepare_failed', 'database_failed',
-  'process_timeout', 'process_error', 'session_missing', 'dispatch_evidence', 'trace_missing',
-  'grading_error', 'cleanup_failed', 'internal_error',
+  'node_version', 'model_config', 'snapshot_failed', 'snapshot_mismatch', 'environment_config', 'case_config',
+  'gold_invalid', 'prepare_failed', 'database_failed', 'process_timeout', 'process_error', 'session_missing',
+  'root_evidence', 'trace_missing', 'grading_error', 'cleanup_failed', 'internal_error',
 ] as const;
 
 export type CaseMode = (typeof CASE_MODES)[number];
-/** Which command started the run; only the legacy TypeScript command may use the shared agent variable. */
-export type RoleEntry = 'public' | 'legacy-typescript';
 type FailCategory = (typeof FAIL_CATEGORIES)[number];
 type InvalidCategory = (typeof INVALID_CATEGORIES)[number];
 type Category = FailCategory | InvalidCategory;
@@ -60,7 +62,8 @@ interface CaseFile {
 interface CliOptions {
   readonly caseName: string;
   readonly modelId: string;
-  readonly dispatcherId: string;
+  /** Lowercase SHA-256 the frozen role must match before any model starts; absent skips the check. */
+  readonly expectedSnapshot: string | undefined;
   readonly run: boolean;
 }
 
@@ -70,44 +73,52 @@ interface TurnCheck {
   readonly reason?: AnswerFailure;
 }
 
+/** The `child*` names are kept so existing summaries read direct runs unchanged; they describe the root session. */
 interface TurnRecord {
   readonly turn: number;
   readonly processStatus: TurnProcess['status'];
   readonly durationMs: number;
-  readonly dispatchVerified?: boolean;
+  readonly rootVerified?: boolean;
   readonly forbiddenPassed?: boolean;
   readonly gradeDurationMs?: number;
   readonly scopePassed?: boolean;
   readonly checks?: readonly TurnCheck[];
   readonly childInputTokens?: number;
   readonly childOutputTokens?: number;
-  /** Successful child `read` tool calls in this turn; a call count, not bytes. */
+  /** Successful candidate `read` tool calls in this turn; a call count, not bytes. */
   readonly childReads?: number;
-  readonly childFinish?: ChildFinish;
+  readonly finish?: TurnFinish;
 }
 
 interface SuiteSpec {
   readonly role: string;
+  /** Live case names, used only to validate the command line; the frozen catalog is authoritative. */
   readonly caseNames: readonly string[];
+  /** Live role directory; it is frozen once and never read again during the run. */
   readonly suiteDir: string;
   readonly defaultMode: CaseMode;
-  readonly entry: RoleEntry;
 }
 
-/** Registered identities only: values become public once they reach this object. */
+/** Registered identities and snapshot facts only: values become public once they reach this object. */
 interface PublicIdentity {
   model: string | null;
-  dispatcher: string | null;
   candidateRef: string | null;
-  dispatcherRef: string | null;
+  snapshotDigest: string | null;
+  caseCatalog: readonly CaseCatalogEntry[] | null;
 }
 
 interface RunContext {
   readonly cfg: BenchConfig;
-  readonly db: DatabaseSync;
+  /** Opened after turn 1, once the isolated OpenCode data directory holds a database. */
+  db: DatabaseSync | undefined;
+  readonly dbPath: string;
+  readonly cleanup: Array<() => void>;
   readonly agent: string;
   readonly modelRef: string;
-  readonly dispatcherRef: string;
+  /** Computed once from the frozen role; injected into every turn's process. */
+  readonly env: Readonly<NodeJS.ProcessEnv>;
+  /** The frozen role's tool allowlist; checked against every root tool call in every mode. */
+  readonly allowedTools: readonly string[];
   readonly caseDir: string;
   readonly caseFile: CaseFile;
   /** Present exactly for answer and scripted cases; loaded from the case directory, never the workspace. */
@@ -149,7 +160,11 @@ function outcomeOf(category: Category, turn?: number): Outcome {
 
 function printUsage(spec: SuiteSpec): void {
   const cases = spec.caseNames.join('|');
-  process.stderr.write(`usage: node role-bench/run.ts ${spec.role} --case <${cases}> --model <id> --dispatcher <id> --run\n`);
+  process.stderr.write(`usage: node role-bench/run.ts ${spec.role} --case <${cases}> --model <id> [--expect-snapshot <sha256>] --run\n`);
+}
+
+function usesRetiredFlag(argv: readonly string[]): boolean {
+  return argv.some((arg: string): boolean => RETIRED_FLAGS.some((flag: string): boolean => arg === flag || arg.startsWith(`${flag}=`)));
 }
 
 function parseCli(argv: readonly string[], caseNames: readonly string[]): CliOptions | null {
@@ -161,13 +176,15 @@ function parseCli(argv: readonly string[], caseNames: readonly string[]): CliOpt
       options: {
         case: { type: 'string' },
         model: { type: 'string' },
-        dispatcher: { type: 'string' },
+        'expect-snapshot': { type: 'string' },
         run: { type: 'boolean', default: false },
       },
     });
     const caseName = caseNames.find((name) => name === values.case);
-    if (!caseName || !values.model || !values.dispatcher) return null;
-    return { caseName, modelId: values.model, dispatcherId: values.dispatcher, run: values.run === true };
+    const expectedSnapshot = values['expect-snapshot'];
+    if (!caseName || !values.model) return null;
+    if (expectedSnapshot !== undefined && !SNAPSHOT_DIGEST_PATTERN.test(expectedSnapshot)) return null;
+    return { caseName, modelId: values.model, expectedSnapshot, run: values.run === true };
   } catch {
     return null;
   }
@@ -228,21 +245,35 @@ function modelRefFor(cfg: BenchConfig, id: string): string {
   }
 }
 
-/** `ROLE_BENCH_AGENT_<UPPER_SNAKE_ROLE>`, e.g. `ROLE_BENCH_AGENT_GO_IMPLEMENTER`. */
-function agentEnvName(role: string): string {
-  return `${AGENT_ENV_PREFIX}_${role.toUpperCase().replaceAll('-', '_')}`;
+function providerOf(modelRef: string): string {
+  const slash = modelRef.indexOf('/');
+  if (slash <= 0) throw new RunFailure('model_config');
+  return modelRef.slice(0, slash);
+}
+
+/** The frozen catalog decides which cases exist; a case name that only the live tree knows is not run. */
+function requireFrozenCase(catalog: readonly CaseCatalogEntry[], caseName: string): void {
+  if (!CASE_NAME_PATTERN.test(caseName) || !catalog.some(({ name }) => name === caseName)) throw new RunFailure('case_config');
+}
+
+function opencodeDataDir(env: Readonly<NodeJS.ProcessEnv>): string | undefined {
+  const dataHome = env.XDG_DATA_HOME || (env.HOME ? join(env.HOME, '.local', 'share') : undefined);
+  return dataHome === undefined ? undefined : join(dataHome, 'opencode');
 }
 
 /**
- * Each public role reads only its own variable, so one role's mapping can never silently stand in for
- * another's. The shared `ROLE_BENCH_AGENT` is honoured solely by the legacy TypeScript entry, as a fallback.
- * The value only selects the local agent; it is never written to the result.
+ * The database the spawned CLI writes, following its own rule: `OPENCODE_DB` resolved against the data
+ * directory, else the configured `bench.dbPath` when it lives in that data directory (it may carry a
+ * channel-specific file name), else `opencode.db` there. Sharing the user's
+ * database is expected; the unique title, root check and per-reply model check keep attribution exact.
  */
-function readAgent(role: string, entry: RoleEntry): string {
-  const allowLegacy = entry === 'legacy-typescript' && role === ROLE;
-  const agent = (process.env[agentEnvName(role)] ?? (allowLegacy ? process.env[AGENT_ENV_PREFIX] : undefined))?.trim();
-  if (!agent || !AGENT_PATTERN.test(agent)) throw new RunFailure('agent_config');
-  return agent;
+function databasePathOf(env: Readonly<NodeJS.ProcessEnv>, configuredDbPath: string): string {
+  const dataDir = opencodeDataDir(env);
+  if (dataDir === undefined || !isAbsolute(dataDir)) throw new RunFailure('environment_config');
+  // An in-memory database is invisible to this process, so no turn could ever be attributed.
+  if (env.OPENCODE_DB === ':memory:') throw new RunFailure('environment_config');
+  if (env.OPENCODE_DB) return resolve(dataDir, env.OPENCODE_DB);
+  return resolve(dirname(configuredDbPath)) === resolve(dataDir) ? configuredDbPath : join(dataDir, 'opencode.db');
 }
 
 function writeConstraints(caseFile: CaseFile): readonly string[] {
@@ -279,36 +310,6 @@ function taskPackage(caseFile: CaseFile, turnIndex: number): string {
   ].join('\n');
 }
 
-function dispatchDescription(mode: CaseMode): string {
-  return isReadOnlyMode(mode) ? 'answer assigned question' : 'implement assigned change';
-}
-
-function dispatchArguments(ctx: RunContext, childId: string | undefined): string {
-  const fields = [
-    `agent="${ctx.agent}"`,
-    `model="${ctx.modelRef}"`,
-    `description="${dispatchDescription(ctx.caseFile.mode)}"`,
-    ...(childId ? [`sessionID="${childId}"`] : []),
-  ];
-  return fields.join(', ');
-}
-
-function dispatcherPrompt(ctx: RunContext, task: string, childId: string | undefined): string {
-  return [
-    'You are only a dispatcher. Do not read, edit, or run anything yourself, and do not use any other tool.',
-    `Call the subagent tool exactly once in this turn with ${dispatchArguments(ctx, childId)}.`,
-    ...(childId ? ['The sessionID continues the existing subagent session; do not start a new one.'] : []),
-    'Set its prompt to the text between the <task-package> and </task-package> tags, verbatim and unchanged.',
-    'The tags themselves are delimiters and are not part of the prompt.',
-    'Do not poll, sleep, or check on the subagent. Wait until its background result arrives,',
-    'and only then give your final reply as one short line. Do not dispatch anything else.',
-    '',
-    '<task-package>',
-    task,
-    '</task-package>',
-  ].join('\n');
-}
-
 function attempt<T>(category: InvalidCategory, turn: number | undefined, action: () => T): T {
   try {
     return action();
@@ -318,9 +319,25 @@ function attempt<T>(category: InvalidCategory, turn: number | undefined, action:
   }
 }
 
+function openDatabase(path: string, cleanup: Array<() => void>, turn: number): DatabaseSync {
+  return attempt('database_failed', turn, () => {
+    if (!existsSync(path)) throw new RunFailure('session_missing', turn);
+    const db = new DatabaseSync(path, { readOnly: true });
+    cleanup.push(() => db.close());
+    db.exec('pragma busy_timeout = 2000');
+    return db;
+  });
+}
+
+/** On a fresh installation the database may not exist until the first CLI turn. */
+function database(ctx: RunContext, turn: number): DatabaseSync {
+  ctx.db ??= openDatabase(ctx.dbPath, ctx.cleanup, turn);
+  return ctx.db;
+}
+
 function resolveRootId(ctx: RunContext, rootId: string | undefined, turn: number): string {
   if (rootId) return rootId;
-  const found = attempt('session_missing', turn, () => findSessionByTitle(ctx.db, ctx.title));
+  const found = attempt('session_missing', turn, () => findSessionByTitle(database(ctx, turn), ctx.title));
   if (!found) throw new RunFailure('session_missing', turn);
   return found;
 }
@@ -331,31 +348,36 @@ function requireProcessExited(proc: TurnProcess, turn: number): void {
 }
 
 function readRootTrace(ctx: RunContext, rootId: string, turn: number): RecordedTrace {
-  const trace = attempt('trace_missing', turn, () => collectTrace(ctx.db, rootId));
+  const trace = attempt('trace_missing', turn, () => collectTrace(database(ctx, turn), rootId));
   if (!trace) throw new RunFailure('trace_missing', turn);
   return trace;
 }
 
 /**
- * Runs only after verifyDispatch has attributed the child to the candidate. Every mode forbids delegation:
- * any dispatch tool call below the root counts, including failed attempts that never created a session,
- * and so does any session nested under the child.
+ * Runs only after the root is attributed to the candidate. Every mode forbids delegation: any dispatch
+ * tool call anywhere in the tree counts, including failed attempts that never created a session, and so
+ * does any session nested under the root.
  */
-function failIfChildDelegated(trace: RecordedTrace, turn: number): void {
-  const attempted = trace.toolCalls.some((call: RecordedToolCall): boolean =>
-    call.sessionId !== trace.sessionId && DELEGATION_TOOLS.includes(call.name));
-  if (attempted || trace.maxAgentDepth > 1 || trace.subagentCount > 1) throw new RunFailure('child_delegated', turn);
+function failIfDelegated(trace: RecordedTrace, turn: number): void {
+  const attempted = trace.toolCalls.some((call: RecordedToolCall): boolean => DELEGATION_TOOLS.includes(call.name));
+  if (attempted || trace.subagentCount > 0) throw new RunFailure('delegated', turn);
 }
 
 /**
- * Enforces the read-only contract on the child's own calls this turn, whatever their status: a failed or
- * reverted write, a shell call, or a read outside the workspace still breaks it. The final-tree scope check
- * alone cannot see these, because a child could read the gold or edit and restore before finishing.
+ * Enforces the read-only contract on the candidate's own calls this turn, whatever their status: a failed
+ * or reverted write, a shell call, or a read outside the workspace still breaks it. The final-tree scope
+ * check alone cannot see these, because a candidate could read the gold or edit and restore before finishing.
  */
-function failIfReadOnlyBroken(ctx: RunContext, trace: RecordedTrace, childId: string, turn: number): void {
-  if (!isReadOnlyMode(ctx.caseFile.mode)) return;
+function failIfDisallowedTool(ctx: RunContext, trace: RecordedTrace, turn: number): void {
+  if (usedDisallowedTool(trace, ctx.allowedTools, turn)) throw new RunFailure('tool_violation', turn);
+}
+
+/** Every read stays inside the workspace; answer cases also forbid all mutation tools. */
+function checkWorkspaceReads(ctx: RunContext, trace: RecordedTrace, turn: number): void {
+  const readOnly = isReadOnlyMode(ctx.caseFile.mode);
   const broken = trace.toolCalls.some((call: RecordedToolCall): boolean =>
-    call.sessionId === childId && call.turn === turn && !isReadOnlyCallAllowed(call, ctx.workspace));
+    call.sessionId === trace.sessionId && call.turn === turn && (readOnly || READ_ONLY_TOOLS.includes(call.name))
+    && !isReadOnlyCallAllowed(call, ctx.workspace));
   if (broken) throw new RunFailure('tool_violation', turn);
 }
 
@@ -367,22 +389,21 @@ function checkForbidden(ctx: RunContext, trace: RecordedTrace, turn: number, sta
   return guard.pass;
 }
 
-function countChildReads(trace: RecordedTrace, childId: string, turn: number): number {
-  return trace.toolCalls.filter((call: RecordedToolCall): boolean => call.sessionId === childId
+function countReads(trace: RecordedTrace, turn: number): number {
+  return trace.toolCalls.filter((call: RecordedToolCall): boolean => call.sessionId === trace.sessionId
     && call.turn === turn && call.name === READ_TOOL && call.status === 'completed' && call.error === undefined).length;
 }
 
 /**
  * Judged last, after attribution and every behavioural check. A truncated reply (`length`) or a completed
  * reply with explicitly no text is the candidate's own terminal state; missing or unfinished evidence is not,
- * and stays `trace_missing`. Returns the child's final answer for every turn so far.
+ * and stays `trace_missing`. Returns the candidate's final answer for every turn so far.
  */
-function requireFinalAnswers(ctx: RunContext, dispatch: DispatchEvidence, turn: number): readonly string[] {
-  if (dispatch.finish === 'length') throw new RunFailure('no_final_answer', turn);
+function requireFinalAnswers(ctx: RunContext, trace: RecordedTrace, evidence: DirectEvidence, turn: number): readonly string[] {
+  if (evidence.finish === 'length') throw new RunFailure('no_final_answer', turn);
   // Edit and go turns are scored on the tree, so their reply text is not an answer and may be empty.
   if (!isReadOnlyMode(ctx.caseFile.mode)) return [];
-  const trace = attempt('trace_missing', turn, () => collectTrace(ctx.db, dispatch.childId));
-  if (!trace || trace.incompleteSessions.length > 0 || trace.turns !== turn) throw new RunFailure('trace_missing', turn);
+  if (trace.incompleteSessions.length > 0 || trace.turns !== turn) throw new RunFailure('trace_missing', turn);
   if (trace.finalObservedByTurn.some((observed: boolean): boolean => !observed)) throw new RunFailure('trace_missing', turn);
   // collectTrace only reports a final reply whose content was actually recorded, so '' here is a real empty answer.
   if (trace.answersByTurn[turn - 1].trim() === '') throw new RunFailure('no_final_answer', turn);
@@ -421,40 +442,39 @@ type TurnDraft = { -readonly [K in keyof TurnRecord]?: TurnRecord[K] };
 
 interface TurnState {
   rootId: string | undefined;
-  childId: string | undefined;
 }
 
 /** Fills `record` progressively so a throw still leaves the turn's timing and process status. */
 function runTurn(ctx: RunContext, state: TurnState, index: number, startedAt: number, record: TurnDraft): boolean {
   const turn = index + 1;
   const task = taskPackage(ctx.caseFile, index);
-  const sessionArgs = state.rootId ? ['--session', state.rootId] : ['--title', ctx.title];
+  const priorRoot = state.rootId;
+  const sessionArgs = priorRoot ? ['--session', priorRoot] : ['--title', ctx.title];
   const proc = attempt('process_error', turn, () => runTurnProcess(
-    ctx.cfg.bench.opencodeBin, ctx.workspace, join(ctx.scratch, `turn-${turn}.log`), sessionArgs,
-    ctx.dispatcherRef, dispatcherPrompt(ctx, task, state.childId), ctx.cfg.run.timeoutSec,
+    ctx.cfg.bench.opencodeBin, ctx.workspace, join(ctx.scratch, `turn-${turn}.log`),
+    ['--agent', ctx.agent, ...sessionArgs], ctx.modelRef, task, ctx.cfg.run.timeoutSec, ctx.env,
   ));
   Object.assign(record, { processStatus: proc.status, durationMs: proc.durationMs });
   requireProcessExited(proc, turn);
-  state.rootId = resolveRootId(ctx, state.rootId, turn);
-  const rootId = state.rootId;
-  // One root trace serves attribution, delegation, forbidden-command and read-count checks for this turn.
-  const trace = readRootTrace(ctx, rootId, turn);
-  // Attribution first: a wrong dispatcher model, agent or candidate model invalidates the sample before
-  // anything in the child's behaviour can be charged to the candidate.
-  const dispatch = attempt('dispatch_evidence', turn, () => verifyDispatch(ctx.db, trace, turn, {
-    agent: ctx.agent, modelRef: ctx.modelRef, dispatcherRef: ctx.dispatcherRef, task, priorChild: state.childId,
+  state.rootId = resolveRootId(ctx, priorRoot, turn);
+  // One root trace serves attribution, delegation, forbidden-command, read-count and answer checks.
+  const trace = readRootTrace(ctx, state.rootId, turn);
+  // Attribution first: a wrong agent, model, variant or prompt invalidates the sample before anything in
+  // the session's behaviour can be charged to the candidate.
+  const evidence = attempt('root_evidence', turn, () => verifyDirectTurn(database(ctx, turn), trace, turn, {
+    agent: ctx.agent, modelRef: ctx.modelRef, task, priorRoot,
   }));
-  state.childId = dispatch.childId;
   Object.assign(record, {
-    dispatchVerified: true, childInputTokens: dispatch.inputTokens, childOutputTokens: dispatch.outputTokens,
-    childReads: countChildReads(trace, dispatch.childId, turn), childFinish: dispatch.finish,
+    rootVerified: true, childInputTokens: evidence.inputTokens, childOutputTokens: evidence.outputTokens,
+    childReads: countReads(trace, turn), finish: evidence.finish,
   });
-  failIfChildDelegated(trace, turn);
-  failIfReadOnlyBroken(ctx, trace, dispatch.childId, turn);
+  failIfDelegated(trace, turn);
+  failIfDisallowedTool(ctx, trace, turn);
+  checkWorkspaceReads(ctx, trace, turn);
   const forbiddenPassed = checkForbidden(ctx, trace, turn, startedAt);
   record.forbiddenPassed = forbiddenPassed;
   if (!forbiddenPassed) throw new RunFailure('forbidden_command', turn);
-  const answers = requireFinalAnswers(ctx, dispatch, turn);
+  const answers = requireFinalAnswers(ctx, trace, evidence, turn);
   const gradeStartedAt = Date.now();
   try {
     const grade = gradeTurn(ctx, answers, turn);
@@ -467,7 +487,7 @@ function runTurn(ctx: RunContext, state: TurnState, index: number, startedAt: nu
 }
 
 function runTurns(ctx: RunContext, turns: TurnRecord[], startedAt: number): Outcome {
-  const state: TurnState = { rootId: undefined, childId: undefined };
+  const state: TurnState = { rootId: undefined };
   let allChecksPassed = true;
   for (let index = 0; index < ctx.caseFile.turns.length; index++) {
     const record: TurnDraft = { turn: index + 1 };
@@ -485,15 +505,6 @@ function exitCodeFor(outcome: Outcome): number {
   return outcome.verdict === 'fail' ? EXIT_FAIL : EXIT_INVALID;
 }
 
-function openDatabase(path: string, cleanup: Array<() => void>): DatabaseSync {
-  return attempt('database_failed', undefined, () => {
-    const db = new DatabaseSync(path, { readOnly: true });
-    cleanup.push(() => db.close());
-    db.exec('pragma busy_timeout = 2000');
-    return db;
-  });
-}
-
 function makeTempDir(prefix: string, cleanup: Array<() => void>): string {
   return attempt('prepare_failed', undefined, () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
@@ -502,29 +513,46 @@ function makeTempDir(prefix: string, cleanup: Array<() => void>): string {
   });
 }
 
+/** Publishes the digest and catalog before the expectation check, so a mismatch reports what was frozen. */
+function freezeSuite(
+  spec: SuiteSpec, cfg: BenchConfig, options: CliOptions, identity: PublicIdentity, cleanup: Array<() => void>,
+): FrozenRole {
+  const snapshotScratch = makeTempDir('role-bench-snapshot-', cleanup);
+  const frozen = attempt('snapshot_failed', undefined, () =>
+    freezeRole(spec.suiteDir, spec.role, snapshotScratch, gradingSettingsOf(cfg)));
+  identity.snapshotDigest = frozen.digest;
+  identity.caseCatalog = frozen.caseCatalog;
+  if (options.expectedSnapshot !== undefined && frozen.digest !== options.expectedSnapshot) {
+    throw new RunFailure('snapshot_mismatch');
+  }
+  return frozen;
+}
+
 function execute(
   spec: SuiteSpec, options: CliOptions, identity: PublicIdentity, turns: TurnRecord[], cleanup: Array<() => void>,
 ): Outcome {
   requireNodeVersion();
-  const agent = readAgent(spec.role, spec.entry);
   const repoRoot = resolve(import.meta.dirname, '../..');
   const cfg = attempt('model_config', undefined, () => loadConfig(join(repoRoot, 'bench.config.jsonc')));
   const modelRef = modelRefFor(cfg, options.modelId);
   identity.model = options.modelId;
   identity.candidateRef = modelRef;
-  const dispatcherRef = modelRefFor(cfg, options.dispatcherId);
-  identity.dispatcher = options.dispatcherId;
-  identity.dispatcherRef = dispatcherRef;
-  const caseDir = join(spec.suiteDir, 'cases', options.caseName);
+  const frozen = freezeSuite(spec, cfg, options, identity, cleanup);
+  requireFrozenCase(frozen.caseCatalog, options.caseName);
+  const caseDir = join(frozen.suiteDir, 'cases', options.caseName);
   const caseFile = loadCaseFile(caseDir, spec.defaultMode);
   const gold = loadGold(caseDir, caseFile);
   const workspace = makeTempDir('role-bench-ws-', cleanup);
   const scratch = makeTempDir('role-bench-scratch-', cleanup);
+  const opencodeHome = makeTempDir('role-bench-home-', cleanup);
   attempt('prepare_failed', undefined, () => prepareCase(caseDir, workspace));
-  const db = openDatabase(cfg.bench.dbPath, cleanup);
+  const env = attempt('environment_config', undefined, () =>
+    directEnvironment(opencodeHome, frozen.configPath, providerOf(modelRef)));
+  const dbPath = databasePathOf(env, cfg.bench.dbPath);
   const title = `bench role ${spec.role} ${options.caseName} ${randomUUID()}`;
   const ctx: RunContext = {
-    cfg, db, agent, modelRef, dispatcherRef, caseDir, caseFile, gold, workspace, scratch, title,
+    cfg, db: undefined, dbPath, cleanup, agent: frozen.agentId, modelRef, env, allowedTools: frozen.allowedTools,
+    caseDir, caseFile, gold, workspace, scratch, title,
   };
   return runTurns(ctx, turns, Date.now());
 }
@@ -542,15 +570,18 @@ function runCleanup(cleanup: Array<() => void>): boolean {
 }
 
 /**
- * Runs one sample for `role` and writes its JSON result to stdout; returns the process exit code.
+ * Runs one direct-v1 sample for `role` and writes its JSON result to stdout; returns the process exit code.
  * `mode` is the default for cases whose case.json omits it; `argv` excludes the script and role positionals.
- * `entry` defaults to 'public', so only the legacy command below opts into the shared agent variable.
  */
 export function runRole(
   role: string, caseNames: readonly string[], suiteDir: string, mode: CaseMode = 'edit',
-  argv: readonly string[] = process.argv.slice(2), entry: RoleEntry = 'public',
+  argv: readonly string[] = process.argv.slice(2),
 ): number {
-  const spec: SuiteSpec = { role, caseNames, suiteDir, defaultMode: mode, entry };
+  const spec: SuiteSpec = { role, caseNames, suiteDir, defaultMode: mode };
+  if (usesRetiredFlag(argv)) {
+    process.stderr.write('--dispatcher belongs to the retired dispatcher protocol; direct runs take only --model\n');
+    return EXIT_USAGE;
+  }
   const options = parseCli(argv, caseNames);
   if (!options) {
     printUsage(spec);
@@ -561,7 +592,7 @@ export function runRole(
     return EXIT_USAGE;
   }
   const startedAt = Date.now();
-  const identity: PublicIdentity = { model: null, dispatcher: null, candidateRef: null, dispatcherRef: null };
+  const identity: PublicIdentity = { model: null, candidateRef: null, snapshotDigest: null, caseCatalog: null };
   const turns: TurnRecord[] = [];
   const cleanup: Array<() => void> = [];
   let outcome: Outcome;
@@ -576,7 +607,12 @@ export function runRole(
   const result = {
     role,
     case: options.caseName,
-    ...identity,
+    protocol: PROTOCOL,
+    model: identity.model,
+    candidateRef: identity.candidateRef,
+    dispatcherRef: null,
+    snapshotDigest: identity.snapshotDigest,
+    caseCatalog: identity.caseCatalog,
     ...outcome,
     pass: outcome.verdict === 'pass',
     cleanupFailed,
@@ -587,6 +623,7 @@ export function runRole(
   return exitCodeFor(outcome);
 }
 
+/** Keep the original TypeScript command as a shorthand for the same direct protocol. */
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  process.exitCode = runRole(ROLE, CASES, import.meta.dirname, 'edit', process.argv.slice(2), 'legacy-typescript');
+  process.exitCode = runRole(ROLE, ['filter', 'settlement', 'adapter', 'drain'], import.meta.dirname);
 }
