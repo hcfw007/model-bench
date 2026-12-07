@@ -58,7 +58,6 @@ export interface RankingPatch {
 
 export interface RankingBodyInput {
   readonly digest: string;
-  readonly baseVersion: string;
   readonly sources: readonly ExtensionSource[];
   readonly scores: readonly ModelScore[];
   readonly count: number;
@@ -294,37 +293,12 @@ export function sourceMarker(source: ExtensionSource): string {
   return `${SOURCE_MARKER}${payload} -->`;
 }
 
-function sourceNotes(input: RankingBodyInput, chinese: boolean, present: ReadonlySet<string>): string[] {
-  const additions = (source: ExtensionSource): string[] => source.modelIds.filter((id) => present.has(id));
-  if (chinese) {
-    return ['扩榜说明：以下名次来自增量批次，与基线不同批，非同一批次排序。',
-      `- 基线：\`${input.baseVersion}\``,
-      ...input.sources.map((source) => {
-        const ids = additions(source);
-        return `- 追加：\`${source.runId}\`（\`${source.opencodeVersion}\`）：`
-          + (ids.length > 0 ? ids.map((id) => `\`${id}\``).join('、') : '无合格模型，未入榜');
-      }),
-      '† 扩榜新增模型'];
-  }
-  return ['Incremental batches: ranks below come from later runs, not the baseline batch.',
-    `- Baseline: \`${input.baseVersion}\``,
-    ...input.sources.map((source) => {
-      const ids = additions(source);
-      return `- Added by \`${source.runId}\` (\`${source.opencodeVersion}\`): `
-        + (ids.length > 0 ? ids.map((id) => `\`${id}\``).join(', ') : 'no eligible model');
-    }),
-    '† Added in an incremental batch'];
-}
-
 export function rankingBody(input: RankingBodyInput, chinese: boolean): string {
-  const banner = `<!-- PROTOCOL:v1.1 ${input.digest} -->`;
-  if (input.sources.length === 0) return `${banner}\n${rankingTable(input.scores, input.count, input.date, chinese)}`;
-  const present = new Set(input.scores.map(({ modelId }) => modelId));
-  const marked = new Set(input.sources.flatMap(({ modelIds }) => modelIds).filter((id) => present.has(id)));
-  const table = rankingTable(input.scores, input.count, input.date, chinese, {
-    markedModelIds: marked, notes: sourceNotes(input, chinese, present),
-  });
-  return [banner, `<!-- EXTENSION:v1.1 base=${input.digest} -->`, ...input.sources.map(sourceMarker), table].join('\n');
+  const table = rankingTable(input.scores, input.count, input.date, chinese);
+  const anchors = input.sources.length === 0
+    ? []
+    : [`<!-- EXTENSION:v1.1 base=${input.digest} -->`, ...input.sources.map(sourceMarker)];
+  return [`<!-- PROTOCOL:v1.1 ${input.digest} -->`, ...anchors, table].join('\n');
 }
 
 export function formatMissingSlots(missing: readonly MissingSlot[]): string {

@@ -74,7 +74,7 @@ function publish(
   }
 
   const input: RankingBodyInput = { digest: baseRun.protocol.digest,
-    baseVersion: baseRun.protocol.manifest.opencodeVersion, sources: publishedSources, scores: merged,
+    sources: publishedSources, scores: merged,
     count: baseRun.protocol.manifest.cases.length, date: finishedDate };
   const bodyOf = (chinese: boolean): string => rankingBody(input, chinese);
   const patches: RankingPatch[] = snapshots.map(({ file, chinese, quote, suffix, source }) => ({

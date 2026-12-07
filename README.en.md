@@ -15,27 +15,21 @@
 > | 2 | `volc-a/deepseek-v4.1-flash` | **83.7** |
 > | 3 | `volc-a/deepseek-v4.1-flash-economy` | **83.6** |
 > | 4 | `openai/gpt-6.2-astra` | **80.1** |
-> | 5 | `opencode-go/kimi-k3.1-pro` † | **79.6** |
+> | 5 | `opencode-go/kimi-k3.1-pro` | **79.6** |
 > | 6 | `openai/gpt-6.1-sol` | **79.2** |
 > | 7 | `kiro/claude-sonnet-5-5` | **78.8** |
 > | 8 | `volc-a/glm-5.3-flash` | **77.9** |
-> | 9 | `opencode-go/glm-5.4` † | **77.5** |
+> | 9 | `opencode-go/glm-5.4` | **77.5** |
 > | 10 | `openai/gpt-6.2-sol` | **76.9** |
 > | 11 | `openai/gpt-6-astra` | **76.3** |
-> | 12 | `opencode-go/qwen4-max` † | **75.3** |
+> | 12 | `opencode-go/qwen4-max` | **75.3** |
 > | 13 | `openai/gpt-6.1-terra` | **74.9** |
-> | 14 | `opencode-go/minimax-m4` † | **74.9** |
+> | 14 | `opencode-go/minimax-m4` | **74.9** |
 > | 15 | `volc-a/glm-5.3` | **71.1** |
 > | 16 | `volc-a/kimi-k3.1-pro` | **70.6** |
 > | 17 | `kiro/claude-opus-5-5` | **70.2** |
 > | 18 | `mimo/mimo-v2.6-flash` | **69.8** |
 > | 19 | `mimo/mimo-v2.6-pro` | **69.6** |
->
-> Incremental batches: ranks below come from later runs, not the baseline batch.
-> - Baseline: `opencode v2.4.1`
-> - Added by `56b0db28-aacb-4d06-a5ad-4bc034f77452` (`opencode v2.4.4`): `opencode-go/glm-5.4`, `opencode-go/kimi-k3.1-pro`, `opencode-go/minimax-m4`, `opencode-go/qwen4-max`
-> - Added by `97f067d5-b896-47c9-b99c-703a6e0ae71d` (`opencode v2.4.4`): `opencode-go/glm-5.4`, `opencode-go/kimi-k3.1-pro`, `opencode-go/minimax-m4`, `opencode-go/qwen4-max`
-> † Added in an incremental batch
 >
 > 33 cases · 2026-12-07
 > <!-- RANKING:END -->

@@ -43,6 +43,12 @@ function testParse(): void {
   assert.deepEqual(parsed.modelIds, ['bench/a']);
   assert.deepEqual(parsed.sources, []);
   assert.equal(parsed.baseDigest, undefined);
+  // 旧正式榜的可见 † 仅作历史兼容读取，不再产生
+  assert.deepEqual(parseRankingBlock(quoted(`<!-- PROTOCOL:v1.1 ${DIGEST} -->\n| # | 模型 | 总分 |
+|---|---|---|
+| 1 | \`bench/a\` † | **90.0** |
+
+33 个用例 · 2026-11-25`), true).modelIds, ['bench/a']);
   assert.throws(() => parseRankingBlock('> <!-- RANKING:START -->\n> <!-- RANKING:END -->', true), /协议锚点/);
   assert.throws(() => parseRankingBlock(quoted(`<!-- PROTOCOL:v1.1 ${DIGEST} -->\n| 3 | broken |`), true), /无法解析/);
 }
@@ -50,31 +56,49 @@ function testParse(): void {
 function testRoundTrip(): void {
   const sources: ExtensionSource[] = [{ runId: 'run-2', digest: PART_DIGEST,
     opencodeVersion: 'opencode v2.4.2', modelIds: ['bench/b', 'bench/c'] }];
-  const draft = { digest: DIGEST, baseVersion: 'opencode v2.4.1', sources,
+  const draft = { digest: DIGEST, sources,
     scores: [score('bench/a', 90), score('bench/b', 80), score('bench/c', 70)], count: 33, date: '2026-12-01' };
-  const body = rankingBody(draft, true);
-  assert.match(body, /† 扩榜新增模型/);
-  assert.match(body, /`opencode v2\.4\.2`/);
-  assert.match(body, /\| \d+ \| `bench\/b` † \| \*\*80\.0\*\* \|/);
-  assert.doesNotMatch(body, /`bench\/a` †/);
-  const published = quoted(body);
-  const parsed = parseRankingBlock(published, true);
+  const bodyZh = rankingBody(draft, true);
+  const bodyEn = rankingBody(draft, false);
+  const parsed = parseRankingBlock(quoted(bodyZh), true);
   assert.deepEqual(parsed.sources, sources);
   assert.equal(parsed.baseDigest, DIGEST);
   assert.deepEqual(parsed.modelIds, ['bench/a', 'bench/b', 'bench/c']);
-  assert.equal(rankingBody({ ...draft, sources: parsed.sources }, true), body, '同来源重复渲染必须幂等');
-  const replaced = replaceRanking(quoted('pending'), body, true);
-  assert.equal(parseRankingBlock(replaced, true).digest, DIGEST);
-  assert.equal(rankingBody({ ...draft, sources: [] }, true), `<!-- PROTOCOL:v1.1 ${DIGEST} -->\n`
+  for (const body of [bodyZh, bodyEn]) {
+    assert.match(body, /<!-- EXTENSION:v1\.1 base=/, '来源锚点不可见但必须保留');
+    assert.match(body, /<!-- EXTENSION-SOURCE:/);
+    assert.match(body, /"modelIds":\["bench\/b","bench\/c"\]/);
+    assert.match(body, /"opencodeVersion":"opencode v2\.4\.2"/);
+    assert.match(body, /\| \d+ \| `bench\/b` \| \*\*80\.0\*\* \|/, '榜单使用普通表格');
+    assert.doesNotMatch(body, /†|扩榜说明|Incremental batches|以下名次来自增量批次/,
+      '中英文渲染均不得出现可见扩榜说明或 †');
+    assert.deepEqual(parseRankingBlock(quoted(body), true).sources, sources, '中英文渲染都必须可核验来源');
+  }
+  assert.equal(rankingBody({ ...draft, sources: parsed.sources }, true), bodyZh, '同来源重复渲染必须幂等');
+
+  const noSource = rankingBody({ ...draft, sources: [] }, true);
+  const noSourceEn = rankingBody({ ...draft, sources: [] }, false);
+  assert.equal(noSource, `<!-- PROTOCOL:v1.1 ${DIGEST} -->\n`
     + rankingTable(draft.scores, 33, '2026-12-01', true), '无扩榜时必须保持旧版输出');
+  assert.equal(noSourceEn, `<!-- PROTOCOL:v1.1 ${DIGEST} -->\n`
+    + rankingTable(draft.scores, 33, '2026-12-01', false), '英文无扩榜时必须保持旧版输出');
+  for (const body of [noSource, noSourceEn]) {
+    assert.doesNotMatch(body, /†|扩榜说明|Incremental batches/);
+    const withoutSources = parseRankingBlock(quoted(body), true);
+    assert.deepEqual(withoutSources.sources, []);
+    assert.equal(withoutSources.baseDigest, undefined);
+  }
+
+  const replaced = replaceRanking(quoted('pending'), bodyZh, true);
+  assert.equal(parseRankingBlock(replaced, true).digest, DIGEST);
 
   // 违约失格模型只从榜上消失，来源标记仍保留全名单
   const dropped: ExtensionSource[] = [{ runId: 'run-3', digest: PART_DIGEST,
     opencodeVersion: 'opencode v2.4.4', modelIds: ['bench/d', 'bench/e'] }];
   const droppedBody = rankingBody({ ...draft, sources: dropped }, true);
   assert.match(droppedBody, /"modelIds":\["bench\/d","bench\/e"\]/);
-  assert.doesNotMatch(droppedBody, /`bench\/d` †/);
-  assert.match(droppedBody, /无合格模型，未入榜/);
+  assert.doesNotMatch(droppedBody, /†|无合格模型|未入榜/);
+  assert.deepEqual(parseRankingBlock(quoted(droppedBody), true).sources, dropped);
 }
 
 function testGuards(): void {
