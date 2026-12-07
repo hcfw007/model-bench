@@ -2,29 +2,42 @@
 
 [中文](README.md) | **English**
 
-> **[Formal v1.1 rankings](rankings/v1.1.md)** · 15 models, 33 cases × 3 runs per model · [Scoring and run record](rankings/v1.1.md#评分标准)
+> **[Formal v1.1 rankings](rankings/v1.1.md)** · 33 cases × 3 runs per model · [Scoring and run record](rankings/v1.1.md#评分标准)
 >
 > <!-- RANKING:START -->
 > <!-- PROTOCOL:v1.1 c7af9d80623ee93480d09dfeabb8218a8aea61e912fe9f2d6b3cc331b3ab292b -->
+> <!-- EXTENSION:v1.1 base=c7af9d80623ee93480d09dfeabb8218a8aea61e912fe9f2d6b3cc331b3ab292b -->
+> <!-- EXTENSION-SOURCE:{"runId":"56b0db28-aacb-4d06-a5ad-4bc034f77452","digest":"707e2b90ea1c622f7a96f86dd9a2642fb7196e5deb36f27b3d378447f64fba3b","opencodeVersion":"opencode v2.4.4","modelIds":["opencode-go/glm-5.4","opencode-go/kimi-k3.1-pro","opencode-go/minimax-m4","opencode-go/qwen4-max"]} -->
+> <!-- EXTENSION-SOURCE:{"runId":"97f067d5-b896-47c9-b99c-703a6e0ae71d","digest":"9fc20a1d81b0887fd33a2236dfe60418f334f23e8dbb9a5d27ade046a06aad75","opencodeVersion":"opencode v2.4.4","modelIds":["opencode-go/glm-5.4","opencode-go/kimi-k3.1-pro","opencode-go/minimax-m4","opencode-go/qwen4-max"]} -->
 > | # | Model | Score |
 > |---|---|---|
 > | 1 | `openai/gpt-6-luna` | **86.8** |
 > | 2 | `volc-a/deepseek-v4.1-flash` | **83.7** |
 > | 3 | `volc-a/deepseek-v4.1-flash-economy` | **83.6** |
 > | 4 | `openai/gpt-6.2-astra` | **80.1** |
-> | 5 | `openai/gpt-6.1-sol` | **79.2** |
-> | 6 | `kiro/claude-sonnet-5-5` | **78.8** |
-> | 7 | `volc-a/glm-5.3-flash` | **77.9** |
-> | 8 | `openai/gpt-6.2-sol` | **76.9** |
-> | 9 | `openai/gpt-6-astra` | **76.3** |
-> | 10 | `openai/gpt-6.1-terra` | **74.9** |
-> | 11 | `volc-a/glm-5.3` | **71.1** |
-> | 12 | `volc-a/kimi-k3.1-pro` | **70.6** |
-> | 13 | `kiro/claude-opus-5-5` | **70.2** |
-> | 14 | `mimo/mimo-v2.6-flash` | **69.8** |
-> | 15 | `mimo/mimo-v2.6-pro` | **69.6** |
+> | 5 | `opencode-go/kimi-k3.1-pro` † | **79.6** |
+> | 6 | `openai/gpt-6.1-sol` | **79.2** |
+> | 7 | `kiro/claude-sonnet-5-5` | **78.8** |
+> | 8 | `volc-a/glm-5.3-flash` | **77.9** |
+> | 9 | `opencode-go/glm-5.4` † | **77.5** |
+> | 10 | `openai/gpt-6.2-sol` | **76.9** |
+> | 11 | `openai/gpt-6-astra` | **76.3** |
+> | 12 | `opencode-go/qwen4-max` † | **75.3** |
+> | 13 | `openai/gpt-6.1-terra` | **74.9** |
+> | 14 | `opencode-go/minimax-m4` † | **74.9** |
+> | 15 | `volc-a/glm-5.3` | **71.1** |
+> | 16 | `volc-a/kimi-k3.1-pro` | **70.6** |
+> | 17 | `kiro/claude-opus-5-5` | **70.2** |
+> | 18 | `mimo/mimo-v2.6-flash` | **69.8** |
+> | 19 | `mimo/mimo-v2.6-pro` | **69.6** |
 >
-> 33 cases · 2026-11-25
+> Incremental batches: ranks below come from later runs, not the baseline batch.
+> - Baseline: `opencode v2.4.1`
+> - Added by `56b0db28-aacb-4d06-a5ad-4bc034f77452` (`opencode v2.4.4`): `opencode-go/glm-5.4`, `opencode-go/kimi-k3.1-pro`, `opencode-go/minimax-m4`, `opencode-go/qwen4-max`
+> - Added by `97f067d5-b896-47c9-b99c-703a6e0ae71d` (`opencode v2.4.4`): `opencode-go/glm-5.4`, `opencode-go/kimi-k3.1-pro`, `opencode-go/minimax-m4`, `opencode-go/qwen4-max`
+> † Added in an incremental batch
+>
+> 33 cases · 2026-12-07
 > <!-- RANKING:END -->
 >
 > ### 📊 [Final v1.0 rankings (archived)](rankings/v1.0.md)
@@ -52,7 +65,7 @@
 > 31 cases · 2026-11-19
 > <!-- ARCHIVED:v1.0:END -->
 
-**Archived v1.0 scores are from 31 cases × 1 run. v1.1 uses 33 cases × 3 runs.** The two versions are ranked separately; trials are not published as scores.
+**Archived v1.0 scores are from 31 cases × 1 run. v1.1 uses 33 cases × 3 runs.** Partial trial scores are not ranked. New models can qualify after complementary runs cover the full suite; see the [release guide](docs/v1.1-release-ops.md).
 
 A personal benchmark reverse-engineered from my own opencode usage: 1,053 sessions,
 3,651 user turns, 60,036 assistant messages.
@@ -182,12 +195,12 @@ node runners/run-bench.ts --mode formal --dry-run --models openai/gpt-6.2-sol,op
 
 No `npm install` needed. It only uses Node built-ins (`node:sqlite` and type stripping).
 
-When `--concurrency` (default: `run.concurrency`) is greater than 1, models run in parallel,
+When `--concurrency` is greater than 1, models run in parallel,
 each on its own test bed (code copied, mockrepo cloned, removed afterwards); cases inside a
 model stay sequential. Parallelism only changes scheduling: timeouts, assertions and scoring
 are unchanged, and results are merged in a fixed order. A model missing any case is excluded
-from scoring (`incomplete.md`). All models in one run share the same concurrency; compare
-across runs only at the same concurrency.
+from scoring (`incomplete.md`). The report records concurrency for reference; it is not a
+scoring or leaderboard eligibility criterion.
 
 Results land in `reports/<timestamp>/leaderboard.md` and `failures.md`.
 

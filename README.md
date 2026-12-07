@@ -2,29 +2,42 @@
 
 **中文** | [English](README.en.md)
 
-> **[v1.1 正式排行](rankings/v1.1.md)** · 15 款模型，每款 33 题 × 3 次 · [评分标准与跑分记录](rankings/v1.1.md#评分标准)
+> **[v1.1 正式排行](rankings/v1.1.md)** · 每款 33 题 × 3 次 · [评分标准与跑分记录](rankings/v1.1.md#评分标准)
 >
 > <!-- RANKING:START -->
 > <!-- PROTOCOL:v1.1 c7af9d80623ee93480d09dfeabb8218a8aea61e912fe9f2d6b3cc331b3ab292b -->
+> <!-- EXTENSION:v1.1 base=c7af9d80623ee93480d09dfeabb8218a8aea61e912fe9f2d6b3cc331b3ab292b -->
+> <!-- EXTENSION-SOURCE:{"runId":"56b0db28-aacb-4d06-a5ad-4bc034f77452","digest":"707e2b90ea1c622f7a96f86dd9a2642fb7196e5deb36f27b3d378447f64fba3b","opencodeVersion":"opencode v2.4.4","modelIds":["opencode-go/glm-5.4","opencode-go/kimi-k3.1-pro","opencode-go/minimax-m4","opencode-go/qwen4-max"]} -->
+> <!-- EXTENSION-SOURCE:{"runId":"97f067d5-b896-47c9-b99c-703a6e0ae71d","digest":"9fc20a1d81b0887fd33a2236dfe60418f334f23e8dbb9a5d27ade046a06aad75","opencodeVersion":"opencode v2.4.4","modelIds":["opencode-go/glm-5.4","opencode-go/kimi-k3.1-pro","opencode-go/minimax-m4","opencode-go/qwen4-max"]} -->
 > | # | 模型 | 总分 |
 > |---|---|---|
 > | 1 | `openai/gpt-6-luna` | **86.8** |
 > | 2 | `volc-a/deepseek-v4.1-flash` | **83.7** |
 > | 3 | `volc-a/deepseek-v4.1-flash-economy` | **83.6** |
 > | 4 | `openai/gpt-6.2-astra` | **80.1** |
-> | 5 | `openai/gpt-6.1-sol` | **79.2** |
-> | 6 | `kiro/claude-sonnet-5-5` | **78.8** |
-> | 7 | `volc-a/glm-5.3-flash` | **77.9** |
-> | 8 | `openai/gpt-6.2-sol` | **76.9** |
-> | 9 | `openai/gpt-6-astra` | **76.3** |
-> | 10 | `openai/gpt-6.1-terra` | **74.9** |
-> | 11 | `volc-a/glm-5.3` | **71.1** |
-> | 12 | `volc-a/kimi-k3.1-pro` | **70.6** |
-> | 13 | `kiro/claude-opus-5-5` | **70.2** |
-> | 14 | `mimo/mimo-v2.6-flash` | **69.8** |
-> | 15 | `mimo/mimo-v2.6-pro` | **69.6** |
+> | 5 | `opencode-go/kimi-k3.1-pro` † | **79.6** |
+> | 6 | `openai/gpt-6.1-sol` | **79.2** |
+> | 7 | `kiro/claude-sonnet-5-5` | **78.8** |
+> | 8 | `volc-a/glm-5.3-flash` | **77.9** |
+> | 9 | `opencode-go/glm-5.4` † | **77.5** |
+> | 10 | `openai/gpt-6.2-sol` | **76.9** |
+> | 11 | `openai/gpt-6-astra` | **76.3** |
+> | 12 | `opencode-go/qwen4-max` † | **75.3** |
+> | 13 | `openai/gpt-6.1-terra` | **74.9** |
+> | 14 | `opencode-go/minimax-m4` † | **74.9** |
+> | 15 | `volc-a/glm-5.3` | **71.1** |
+> | 16 | `volc-a/kimi-k3.1-pro` | **70.6** |
+> | 17 | `kiro/claude-opus-5-5` | **70.2** |
+> | 18 | `mimo/mimo-v2.6-flash` | **69.8** |
+> | 19 | `mimo/mimo-v2.6-pro` | **69.6** |
 >
-> 33 个用例 · 2026-11-25
+> 扩榜说明：以下名次来自增量批次，与基线不同批，非同一批次排序。
+> - 基线：`opencode v2.4.1`
+> - 追加：`56b0db28-aacb-4d06-a5ad-4bc034f77452`（`opencode v2.4.4`）：`opencode-go/glm-5.4`、`opencode-go/kimi-k3.1-pro`、`opencode-go/minimax-m4`、`opencode-go/qwen4-max`
+> - 追加：`97f067d5-b896-47c9-b99c-703a6e0ae71d`（`opencode v2.4.4`）：`opencode-go/glm-5.4`、`opencode-go/kimi-k3.1-pro`、`opencode-go/minimax-m4`、`opencode-go/qwen4-max`
+> † 扩榜新增模型
+>
+> 33 个用例 · 2026-12-07
 > <!-- RANKING:END -->
 >
 > ### 📊 [v1.0 最终排行（已归档）](rankings/v1.0.md)
@@ -52,7 +65,7 @@
 > 31 个用例 · 2026-11-19
 > <!-- ARCHIVED:v1.0:END -->
 
-**v1.0 归档成绩是 31 题 × 1 次。v1.1 是 33 题 × 3 次，两版不混排。** 试跑不入榜。
+**v1.0 归档成绩是 31 题 × 1 次。v1.1 是 33 题 × 3 次，两版不混排。** 筛题试跑不单独入榜；新增模型可按[发布指南](docs/v1.1-release-ops.md)补齐题集后入榜。
 
 一套在我真实 opencode 使用数据上反向设计出来的个人基准：1053 个会话、3651 轮输入、60036 条助手消息。
 
@@ -165,7 +178,7 @@ node runners/run-bench.ts --mode formal --dry-run --models openai/gpt-6.2-sol,op
 
 只依赖 Node 内置模块（`node:sqlite` + type stripping），不需要 `npm install`。
 
-`--concurrency`（默认取 `run.concurrency`）大于 1 时并行跑不同模型：每个模型一份独立测试床，模型内 case 仍串行，跑完删除；`1` 保持原串行行为。并行只改调度，超时、断言、评分不变，结果按固定顺序合并。缺用例的模型会被整体排除出评分（`incomplete.md`）。同一次 run 内所有模型共用同一并发度，跨 run 比较请保持一致。
+`--concurrency` 大于 1 时并行跑不同模型：每个模型一份独立测试床，模型内 case 仍串行，跑完删除。并发数只控制调度，记录在报告中，不作为评分或入榜条件。超时和断言不变，结果按固定顺序合并。缺用例的模型会被整体排除出评分（`incomplete.md`）。
 
 输出 `reports/<timestamp>/leaderboard.md` 与 `failures.md`。
 
