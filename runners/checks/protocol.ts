@@ -13,7 +13,7 @@ import { calibrationTrialCases, CALIBRATION_GROUPS, contentDigest, REQUIRED_MODE
 import { recoverWorkerRows } from '../lib/run-parallel.ts';
 import { rankScores, type CaseOutcome, type CaseResult } from '../lib/score.ts';
 
-function fixture(): RunResults {
+function fixture(concurrency = 5): RunResults {
   const hash = 'a'.repeat(64);
   const mockRepoCommit = '0'.repeat(40);
   const cases = Object.entries(FORMAL_COUNTS).flatMap(([layer, count]) => Array.from({ length: count }, (_, index) => ({
@@ -22,7 +22,7 @@ function fixture(): RunResults {
   })));
   const models = ['bench/a', 'bench/b'].map((id) => ({ id, model: id, variant: 'high' }));
   const manifest: ProtocolManifest = {
-    schema: PROTOCOL_SCHEMA, benchmarkVersion: '1.1.0', mode: 'formal', concurrency: 5, repeat: 3, opencodeVersion: '2.0',
+    schema: PROTOCOL_SCHEMA, benchmarkVersion: '1.1.0', mode: 'formal', concurrency, repeat: 3, opencodeVersion: '2.0',
     mockRepoCommit, platform: 'darwin/arm64',
     files: { 'bench.config.jsonc': hash, 'runners/lib/runner.ts': hash, 'cases/a.json': hash },
     cases, suiteDigest: digestOf(cases),
@@ -39,7 +39,7 @@ function fixture(): RunResults {
   const config = { bench: { version: '1.1.0' }, weights: FORMAL_WEIGHTS,
     run: { switchModel: manifest.handoff!.primary, switchFallback: manifest.handoff!.fallback } } as BenchConfig;
   return { config, protocol, results, meta: {
-    mode: 'parallel', concurrency: 5, mockRepoCommit, startedAt: '2026-11-19',
+    mode: concurrency === 1 ? 'serial' : 'parallel', concurrency, mockRepoCommit, startedAt: '2026-11-19',
     workers: models.map(({ id: modelId }) => ({ modelId, status: 'complete' })),
   } };
 }
@@ -98,6 +98,14 @@ function testRepair(): void {
   assert.equal(scoresForRun(merged).scores[0].total, 100);
   assert.equal(publicationScores(merged).length, 2);
   assert.equal(merged.meta.workers[0].exitCode, 1);
+  const crossManifest = { ...overlay.protocol.manifest, concurrency: 3 };
+  const crossOverlay: RunResults = { ...overlay,
+    protocol: { ...overlay.protocol, manifest: crossManifest, digest: digestOf(crossManifest) },
+    meta: { ...overlay.meta, concurrency: 3 } };
+  assert.doesNotThrow(() => validateResults(crossOverlay));
+  const crossMerged = mergeRepair(base, crossOverlay);
+  assert.equal(crossMerged.repairs?.[0].replacement.outcome, 'pass');
+  assert.equal(scoresForRun(crossMerged).scores[0].total, 100);
   assert.throws(() => mergeRepair(base, retiredSchema(overlay)), /schema/);
   assert.throws(() => mergeRepair(base, withManifest(overlay, { ...overlay.protocol.manifest, platform: 'linux/x64' })), /同协议/);
   assert.throws(() => mergeRepair(base, { ...overlay, protocol: { ...overlay.protocol, repair: { ...plan, baseDigest: 'b'.repeat(64) } } }), /同协议/);
@@ -107,15 +115,28 @@ function testRepair(): void {
   assert.throws(() => publicationScores(overlay), /只发布正式/);
 }
 
-function trialFixture(base: RunResults, ids: readonly string[]): RunResults {
+function testScheduling(): void {
+  const formalThree = fixture(3);
+  assert.doesNotThrow(() => validateResults(formalThree));
+  assert.doesNotThrow(() => publicationScores(formalThree));
+
+  const base = fixture(5);
+  const trial = trialFixture(base, [...REQUIRED_MODELS, 'volc/glm-5.3-flash'], 3);
+  assert.notEqual(trial.protocol.manifest.concurrency, base.protocol.manifest.concurrency);
+  assert.equal(contentDigest(trial.protocol), contentDigest(base.protocol));
+  assert.doesNotThrow(() => verifyCalibrationTrial(base.protocol, trial));
+}
+
+function trialFixture(base: RunResults, ids: readonly string[], concurrency = base.protocol.manifest.concurrency): RunResults {
   const target = calibrationTrialCases(base.protocol);
-  const manifest = { ...base.protocol.manifest, mode: 'trial' as const,
+  const manifest = { ...base.protocol.manifest, mode: 'trial' as const, concurrency,
     cases: base.protocol.manifest.cases.filter(({ id }) => target.includes(id)) };
   const models = ids.map((id) => ({ id, model: id, variant: 'high' }));
   const protocol = { ...base.protocol, runId: 'trial', manifest, models, digest: digestOf(manifest) };
   const reference = base.results.filter(({ modelId, caseId }) => modelId === 'bench/a' && target.includes(caseId));
   return { ...base, protocol, results: models.flatMap(({ id }) => reference.map((row) => ({ ...row, modelId: id }))),
-    meta: { ...base.meta, workers: models.map(({ id: modelId }) => ({ modelId, status: 'complete' })) } };
+    meta: { ...base.meta, mode: concurrency === 1 ? 'serial' : 'parallel', concurrency,
+      workers: models.map(({ id: modelId }) => ({ modelId, status: 'complete' })) } };
 }
 
 function testEvidence(): void {
@@ -192,6 +213,7 @@ function testWorkerRecovery(): void {
 export function runProtocolTests(): void {
   testPublication();
   testRepair();
+  testScheduling();
   testEvidence();
   testEvidenceFiles();
   testWorkerRecovery();
