@@ -92,6 +92,10 @@ export function digestOf(value: unknown): string {
   return sha256(JSON.stringify(canonicalize(value)));
 }
 
+export function digestExceptConcurrency(manifest: ProtocolManifest): string {
+  return digestOf(Object.fromEntries(Object.entries(manifest).filter(([key]) => key !== 'concurrency')));
+}
+
 export function slotKey(modelId: string, slot: Slot): string {
   return JSON.stringify([modelId, slot.caseId, slot.repeatIndex]);
 }

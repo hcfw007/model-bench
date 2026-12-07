@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { BenchConfig } from '../lib/config.ts';
-import { digestOf, expectedSlots, FORMAL_COUNTS, FORMAL_WEIGHTS, PROTOCOL_SCHEMA, sha256, type ProtocolLock, type ProtocolManifest } from '../lib/protocol.ts';
+import { digestExceptConcurrency, digestOf, expectedSlots, FORMAL_COUNTS, FORMAL_WEIGHTS, PROTOCOL_SCHEMA, sha256, type ProtocolLock, type ProtocolManifest } from '../lib/protocol.ts';
 import { verifyReleaseEvidence } from '../lib/protocol-evidence.ts';
 import { replaceRanking } from '../lib/protocol-publish.ts';
 import { makeRepairPlan, mergeRepair, publicationScores, scoresForRun, validateResults, type RunResults } from '../lib/protocol-results.ts';
@@ -125,6 +125,11 @@ function testScheduling(): void {
   assert.notEqual(trial.protocol.manifest.concurrency, base.protocol.manifest.concurrency);
   assert.equal(contentDigest(trial.protocol), contentDigest(base.protocol));
   assert.doesNotThrow(() => verifyCalibrationTrial(base.protocol, trial));
+
+  const manifest = base.protocol.manifest;
+  assert.equal(digestExceptConcurrency({ ...manifest, concurrency: 3 }), digestExceptConcurrency(manifest));
+  assert.notEqual(digestOf({ ...manifest, concurrency: 3 }), base.protocol.digest);
+  assert.notEqual(digestExceptConcurrency({ ...manifest, platform: 'linux/x64' }), digestExceptConcurrency(manifest));
 }
 
 function trialFixture(base: RunResults, ids: readonly string[], concurrency = base.protocol.manifest.concurrency): RunResults {

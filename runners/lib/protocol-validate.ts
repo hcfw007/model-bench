@@ -1,5 +1,5 @@
 import {
-  digestOf, expectedSlots, FORMAL_CONCURRENCY, FORMAL_COUNTS, FORMAL_REPEAT, FORMAL_WEIGHTS, PROTOCOL_SCHEMA,
+  digestOf, expectedSlots, FORMAL_COUNTS, FORMAL_REPEAT, FORMAL_WEIGHTS, PROTOCOL_SCHEMA,
   slotKey, type LayerId, type ProtocolLock,
 } from './protocol.ts';
 import type { CaseOutcome, CaseResult } from './score.ts';
@@ -23,11 +23,11 @@ function checkHandoff({ primary, fallback }: NonNullable<ProtocolLock['manifest'
 }
 
 export function validateFormal(
-  manifest: Pick<ProtocolLock['manifest'], 'benchmarkVersion' | 'repeat' | 'concurrency' | 'cases' | 'handoff' | 'weights'>,
+  manifest: Pick<ProtocolLock['manifest'], 'benchmarkVersion' | 'repeat' | 'cases' | 'handoff' | 'weights'>,
   models: ProtocolLock['models'],
 ): void {
   check(/^1\.1(?:\.0)?$/.test(manifest.benchmarkVersion), '正式运行要求 v1.1 配置');
-  check(manifest.repeat === FORMAL_REPEAT && manifest.concurrency === FORMAL_CONCURRENCY, '正式协议要求每题重复 3 次、并发 5');
+  check(manifest.repeat === FORMAL_REPEAT, '正式协议要求每题重复 3 次');
   check(manifest.cases.length === 33, '正式协议必须包含恰好 33 题');
   for (const [layer, count] of Object.entries(FORMAL_COUNTS)) {
     check(manifest.cases.filter((row) => row.layer === layer).length === count, `${layer} 正式用例数必须为 ${count}`);

@@ -1,6 +1,6 @@
 import type { BenchConfig } from './config.ts';
 import type { RunMeta } from './parallel.ts';
-import { digestOf, isRepairable, slotKey, type ProtocolLock, type RepairPlan, type SlotAttempt } from './protocol.ts';
+import { digestExceptConcurrency, digestOf, isRepairable, slotKey, type ProtocolLock, type RepairPlan, type SlotAttempt } from './protocol.ts';
 import { validateLock, validateRows } from './protocol-validate.ts';
 import { scoreModel, type CaseResult, type ModelScore } from './score.ts';
 
@@ -80,7 +80,8 @@ export function makeRepairPlan(data: RunResults): RepairPlan {
 export function mergeRepair(base: RunResults, overlay: RunResults): RunResults {
   const plan = makeRepairPlan(base);
   validateResults(overlay);
-  if (!overlay.protocol.repair || base.protocol.digest !== overlay.protocol.digest
+  if (!overlay.protocol.repair
+    || digestExceptConcurrency(base.protocol.manifest) !== digestExceptConcurrency(overlay.protocol.manifest)
     || plan.baseDigest !== overlay.protocol.repair.baseDigest || overlay.protocol.runId === base.protocol.runId) {
     throw new Error('补槽产物不是此基线的同协议运行');
   }

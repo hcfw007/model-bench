@@ -12,7 +12,7 @@ import type { CaseDef } from './runner.ts';
 import type { CaseResult } from './score.ts';
 import type { RunMeta } from './parallel.ts';
 import { pool } from './model-pool.ts';
-import { digestOf, expectedSlots, slotKey, type BenchMode, type ProtocolLock, type RepairPlan } from './protocol.ts';
+import { digestExceptConcurrency, digestOf, expectedSlots, slotKey, type BenchMode, type ProtocolLock, type RepairPlan } from './protocol.ts';
 import { freezeProtocol, resolveIdentities } from './protocol-freeze.ts';
 import { validateRows } from './protocol-validate.ts';
 import { assertMockRepoClean, prepareReference, prepareWorkerRoot, removeWorkerRoot } from './worker.ts';
@@ -138,9 +138,9 @@ export async function runParallelModels(opts: {
   outDir: string;
   mode: BenchMode;
   repair?: RepairPlan;
-  expectedDigest?: string;
+  expectedManifestDigest?: string;
 }): Promise<ParallelRunResult> {
-  const { cfg, configPath, repoRoot, cases, specs, repeat, concurrency, layers, only, outDir, mode, repair, expectedDigest } = opts;
+  const { cfg, configPath, repoRoot, cases, specs, repeat, concurrency, layers, only, outDir, mode, repair, expectedManifestDigest } = opts;
   assertMockRepoClean(cfg.bench.mockRepo);
   mkdirSync(outDir, { recursive: true });
 
@@ -191,7 +191,9 @@ export async function runParallelModels(opts: {
     if (JSON.stringify(protocol.manifest.cases.map(({ id }) => id)) !== JSON.stringify(cases.map(({ id }) => id))) {
       throw new Error('参考快照的用例集发生变化');
     }
-    if (expectedDigest !== undefined && protocol.digest !== expectedDigest) throw new Error('当前环境与主运行的协议锁不一致');
+    if (expectedManifestDigest !== undefined && digestExceptConcurrency(protocol.manifest) !== expectedManifestDigest) {
+      throw new Error('当前环境与主运行的协议锁不一致');
+    }
     writeFileSync(join(outDir, 'protocol.lock.json'), `${JSON.stringify(protocol, null, 2)}\n`, { flag: 'wx' });
     await pool(protocol.models, concurrency, async (spec, index): Promise<void> => {
       const started = Date.now();

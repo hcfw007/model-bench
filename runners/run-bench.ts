@@ -6,7 +6,7 @@ import { runSerialModels } from './lib/run-serial.ts';
 import { runParallelModels } from './lib/run-parallel.ts';
 import { writeFinalReports } from './lib/report.ts';
 import { leaderboard } from './lib/score.ts';
-import { digestOf, expectedSlots, FORMAL_CONCURRENCY, FORMAL_REPEAT, type BenchMode, type ProtocolLock } from './lib/protocol.ts';
+import { digestExceptConcurrency, digestOf, expectedSlots, FORMAL_CONCURRENCY, FORMAL_REPEAT, type BenchMode, type ProtocolLock } from './lib/protocol.ts';
 import { freezeProtocol, resolveIdentities, verifyWorkerInputs } from './lib/protocol-freeze.ts';
 import { readRunResults } from './lib/report.ts';
 import { makeRepairPlan, type RunResults } from './lib/protocol-results.ts';
@@ -114,7 +114,7 @@ for (const id of requested) {
 }
 
 if (mode === 'formal') validateFormal({
-  benchmarkVersion: cfg.bench.version, repeat, concurrency, weights: cfg.weights,
+  benchmarkVersion: cfg.bench.version, repeat, weights: cfg.weights,
   cases: cases.map((c) => ({ id: c.id, layer: c.layer, weight: c.weight ?? 1, timeoutSec: c.timeoutSec ?? cfg.run.timeoutSec })),
   handoff: cfg.run.switchModel && cfg.run.switchFallback
     ? { primary: cfg.run.switchModel, fallback: cfg.run.switchFallback } : undefined,
@@ -197,7 +197,7 @@ function runSerialTrial(): RunResults {
 console.log(`${mode}｜并发 ${concurrency}｜模型 ${specs.length} 个｜${repair?.slots.length ?? specs.length * cases.length * repeat} 个用例槽位`);
 const outcome = mode === 'trial' && concurrency === 1 ? runSerialTrial() : { config: cfg, ...await runParallelModels({
   cfg, configPath, repoRoot: root, cases, specs, repeat, concurrency, layers, only, outDir, mode,
-  repair, expectedDigest: base?.protocol.digest,
+  repair, expectedManifestDigest: base && digestExceptConcurrency(base.protocol.manifest),
 }) };
 const { scores, excluded } = writeFinalReports(outDir, outcome);
 if (outcome.meta.workers.some(({ status }) => status !== 'complete')
