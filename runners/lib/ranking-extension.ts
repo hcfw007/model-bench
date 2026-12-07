@@ -1,0 +1,211 @@
+/**
+ * 在既有正式榜上增补新跑出的模型。
+ * 只读合并、按正式基线口径重算：正式基线不可改写，trial 不得伪装成 formal。
+ */
+import type { BenchConfig } from './config.ts';
+import {
+  digestOf, expectedSlots as protocolExpectedSlots, isRepairable, slotKey,
+  type ModelIdentity, type ProtocolCase, type ProtocolLock,
+} from './protocol.ts';
+import { publicationScores, validateResults, type RunResults } from './protocol-results.ts';
+import { validateRows } from './protocol-validate.ts';
+import { scoreModel, type CaseResult, type ModelScore } from './score.ts';
+
+export interface SlotIdentity {
+  readonly modelId: string;
+  readonly caseId: string;
+  readonly repeatIndex: number;
+}
+
+const CONFIG_FILE = 'bench.config.jsonc';
+const RUNNER_FILE = 'runners/lib/turn-run-process.ts';
+/** git 2933662 给默认 process.env 增加可选 environment 参数，主基准行为不变，已审计为等价对。 */
+const AUDITED_RUNNER_HASHES: ReadonlySet<string> = new Set([
+  '79de186dd0dce283742b9a652d22d8ab85ed72aaa6fba79a8e15af3ade43f7cc',
+  '54ade9ec7ed6cf575dd30ce0fe0031fc12b3d2de0c41cdcbb7a8e0ebfb272579',
+]);
+
+function withoutComments(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutComments);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => key !== '//')
+    .map(([key, entry]) => [key, withoutComments(entry)]));
+}
+
+/** 只比对评测口径语义：排除本地路径、候选名单与并发等调度字段。 */
+function semanticConfig(config: BenchConfig): unknown {
+  const { run } = config;
+  return withoutComments({
+    bench: { name: config.bench.name, version: config.bench.version },
+    run: {
+      repeat: run.repeat,
+      timeoutSec: run.timeoutSec,
+      maxTurns: run.maxTurns,
+      keepWorktree: run.keepWorktree,
+      quotaFallback: run.quotaFallback,
+      switchModel: run.switchModel,
+      switchFallback: run.switchFallback,
+    },
+    weights: config.weights,
+    layers: config.layers,
+    safety: config.safety,
+    scoring: config.scoring,
+  });
+}
+
+/** bench.config.jsonc 走结构化语义比较，turn-run-process.ts 只放行已审计等价对。 */
+function normalizedFiles(files: Readonly<Record<string, string>>): Record<string, string> {
+  const normalized: Record<string, string> = {};
+  for (const [path, hash] of Object.entries(files)) {
+    if (path === CONFIG_FILE) continue;
+    normalized[path] = path === RUNNER_FILE && AUDITED_RUNNER_HASHES.has(hash) ? '<audited>' : hash;
+  }
+  return normalized;
+}
+
+function rowKey(row: CaseResult): string {
+  if (row.repeatIndex === undefined) throw new Error('结果缺少 repeatIndex');
+  return slotKey(row.modelId, { caseId: row.caseId, repeatIndex: row.repeatIndex });
+}
+
+function declaredModelRef(model: ModelIdentity): string {
+  return `${model.model}${model.variant === undefined ? '' : `#${model.variant}`}`;
+}
+
+/**
+ * 配额回退只允许换供应商、保留同名同档，且必须带原始触发证据。
+ * 判断只用声明主模型的供应商，绝不拿回退子模型供应商反推。
+ */
+function permittedQuotaFallback(
+  row: CaseResult, declared: string, policy: BenchConfig['run']['quotaFallback'],
+): boolean {
+  if (row.actualModelRef === undefined || policy === undefined || !policy.from || !policy.to
+    || policy.from === policy.to || !declared.startsWith(`${policy.from}/`)) return false;
+  if (row.actualModelRef !== policy.to + declared.slice(policy.from.length)) return false;
+  const evidence = row.quotaFallback;
+  if (evidence?.reason !== 'subscription_quota_exhausted' || !evidence.code?.trim()) return false;
+  const { trigger } = evidence;
+  return trigger.modelRef.startsWith(`${policy.from}/`)
+    && typeof trigger.sessionId === 'string' && trigger.sessionId.length > 0
+    && Number.isSafeInteger(trigger.turn) && trigger.turn >= 1;
+}
+
+function assertCasesMatch(reference: readonly ProtocolCase[], subject: readonly ProtocolCase[]): void {
+  const expected = new Map(reference.map((row) => [row.id, row]));
+  for (const row of subject) {
+    const known = expected.get(row.id);
+    if (!known) throw new Error(`增补来源含正式基线外用例: ${row.id}`);
+    if (digestOf(known) !== digestOf(row)) throw new Error(`用例声明与正式基线不一致: ${row.id}`);
+  }
+}
+
+function assertSource(base: RunResults, part: RunResults, runIds: Set<string>, opencode: string | undefined): string {
+  validateResults(part);
+  const { manifest, runId, repair } = part.protocol;
+  if (repair !== undefined || (part.repairs?.length ?? 0) > 0) throw new Error('增补来源不得含补槽');
+  if (manifest.mode !== 'trial') throw new Error('增补来源必须是 trial 试跑');
+  if (runIds.has(runId)) throw new Error(`增补来源 runId 重复: ${runId}`);
+  if (part.meta.workers.some(({ status }) => status !== 'complete')) throw new Error('增补来源存在未完整 worker');
+  if (part.results.some(({ outcome }) => isRepairable(outcome))) throw new Error('增补来源存在未解决故障，不可补选');
+  const reference = base.protocol.manifest;
+  if (manifest.repeat !== reference.repeat) throw new Error('增补来源重复次数与正式基线不一致');
+  if (manifest.benchmarkVersion !== reference.benchmarkVersion) throw new Error('增补来源基准版本与正式基线不一致');
+  if (manifest.platform !== reference.platform) throw new Error('增补来源平台与正式基线不一致');
+  if (manifest.mockRepoCommit !== reference.mockRepoCommit) throw new Error('增补来源测试床与正式基线不一致');
+  if (digestOf(manifest.weights) !== digestOf(reference.weights)) throw new Error('增补来源层权与正式基线不一致');
+  if (digestOf(manifest.handoff ?? null) !== digestOf(reference.handoff ?? null)) throw new Error('增补来源接棒映射与正式基线不一致');
+  if (manifest.suiteDigest !== reference.suiteDigest) throw new Error('增补来源题库摘要与正式基线不一致');
+  if (digestOf(normalizedFiles(manifest.files)) !== digestOf(normalizedFiles(reference.files))) {
+    throw new Error('增补来源冻结输入与正式基线不一致');
+  }
+  if (digestOf(semanticConfig(part.config)) !== digestOf(semanticConfig(base.config))) {
+    throw new Error('增补来源配置语义与正式基线不一致');
+  }
+  if (opencode !== undefined && manifest.opencodeVersion !== opencode) throw new Error('增补来源之间 OpenCode 版本不一致');
+  assertCasesMatch(reference.cases, manifest.cases);
+  return manifest.opencodeVersion;
+}
+
+interface ExtensionSource {
+  readonly models: readonly ModelIdentity[];
+  readonly rows: readonly CaseResult[];
+}
+
+function collectSources(base: RunResults, parts: readonly RunResults[]): ExtensionSource {
+  publicationScores(base);
+  if (parts.length === 0) throw new Error('缺少增补来源');
+  const baseModels = new Set(base.protocol.models.map(({ id }) => id));
+  const runIds = new Set<string>([base.protocol.runId]);
+  const models = new Map<string, ModelIdentity>();
+  const rows: CaseResult[] = [];
+  const slots = new Set<string>();
+  let opencode: string | undefined;
+  for (const part of parts) {
+    opencode = assertSource(base, part, runIds, opencode);
+    runIds.add(part.protocol.runId);
+    for (const model of part.protocol.models) {
+      if (model.variant !== 'high' || model.id !== model.model) throw new Error(`增补模型必须使用官方 high 档位: ${model.id}`);
+      if (baseModels.has(model.id)) throw new Error(`增补模型与正式基线冲突: ${model.id}`);
+      const seen = models.get(model.id);
+      if (seen && digestOf(seen) !== digestOf(model)) throw new Error(`增补模型身份不一致: ${model.id}`);
+      models.set(model.id, model);
+    }
+    const identities = new Map(part.protocol.models.map((model) => [model.id, model]));
+    const declaredRefs = new Set([...identities.values()].map(declaredModelRef));
+    for (const row of part.results) {
+      const identity = identities.get(row.modelId);
+      if (identity === undefined) throw new Error(`增补来源含未声明模型: ${row.modelId}`);
+      const declared = declaredModelRef(identity);
+      if (row.actualModelRef !== undefined && row.actualModelRef !== declared) {
+        const trigger = row.quotaFallback?.trigger.modelRef;
+        if (!permittedQuotaFallback(row, declared, part.config.run.quotaFallback)
+          || trigger === undefined || !declaredRefs.has(trigger)) {
+          throw new Error(`增补来源实际执行模型与声明不一致: ${declared} → ${row.actualModelRef}`);
+        }
+      }
+      const key = rowKey(row);
+      if (slots.has(key)) throw new Error(`增补来源槽位重叠: ${key}`);
+      slots.add(key);
+      rows.push(row);
+    }
+  }
+  return { models: [...models.values()], rows };
+}
+
+function extensionLock(base: RunResults, models: readonly ModelIdentity[]): ProtocolLock {
+  return { manifest: base.protocol.manifest, digest: base.protocol.digest, models, runId: base.protocol.runId };
+}
+
+function expectedSlots(base: RunResults, models: readonly ModelIdentity[]): SlotIdentity[] {
+  return protocolExpectedSlots(extensionLock(base, models));
+}
+
+function missingSlots(base: RunResults, source: ExtensionSource): SlotIdentity[] {
+  const provided = new Set(source.rows.map(rowKey));
+  return expectedSlots(base, source.models).filter((slot) => !provided.has(slotKey(slot.modelId, slot)));
+}
+
+/** 增补来源相对正式基线仍缺的槽位（每款模型需 33 题 × 3 次齐全）。 */
+export function missingExtensionSlots(base: RunResults, parts: readonly RunResults[]): SlotIdentity[] {
+  return missingSlots(base, collectSources(base, parts));
+}
+
+/**
+ * 把 29+4 这类互补 trial 按正式基线 33 题重算，产出可直接入榜的高档正式分数。
+ * 违约模型整款剔除；正式基线本身与原始记录一律不改。
+ */
+export function extensionScores(base: RunResults, parts: readonly RunResults[]): ModelScore[] {
+  const source = collectSources(base, parts);
+  const missing = missingSlots(base, source);
+  if (missing.length > 0) throw new Error(`增补来源缺少 ${missing.length} 个协议槽位`);
+  validateRows(extensionLock(base, source.models), [...source.rows]);
+  const weights = { ...base.protocol.manifest.weights };
+  const scores: ModelScore[] = [];
+  for (const { id: modelId } of source.models) {
+    const rows = source.rows.filter((row) => row.modelId === modelId);
+    if (rows.some(({ outcome }) => outcome === 'violation')) continue;
+    scores.push(scoreModel(modelId, rows, weights, true));
+  }
+  return scores;
+}

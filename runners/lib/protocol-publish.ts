@@ -1,9 +1,23 @@
 import { rankScores, type ModelScore } from './score.ts';
 
-export function rankingTable(scores: ModelScore[], count: number, date: string, chinese: boolean): string {
-  const rows = rankScores(scores).map(({ rank, score }) => `| ${rank} | \`${score.modelId}\` | **${score.total.toFixed(1)}** |`);
+export interface RankingExtras {
+  /** 需要在模型名后标 † 的扩榜新增模型 */
+  readonly markedModelIds?: ReadonlySet<string>;
+  /** 表格与用例数之间的说明行（来源、版本、脚注） */
+  readonly notes?: readonly string[];
+}
+
+export function rankingTable(
+  scores: ModelScore[], count: number, date: string, chinese: boolean, extras: RankingExtras = {},
+): string {
+  const { markedModelIds, notes = [] } = extras;
+  const rows = rankScores(scores).map(({ rank, score }) => {
+    const mark = markedModelIds?.has(score.modelId) ? ' †' : '';
+    return `| ${rank} | \`${score.modelId}\`${mark} | **${score.total.toFixed(1)}** |`;
+  });
   return [chinese ? '| # | 模型 | 总分 |' : '| # | Model | Score |', '|---|---|---|', ...rows,
-    '', chinese ? `${count} 个用例 · ${date}` : `${count} cases · ${date}`].join('\n');
+    '', ...notes, ...(notes.length > 0 ? [''] : []),
+    chinese ? `${count} 个用例 · ${date}` : `${count} cases · ${date}`].join('\n');
 }
 
 export function replaceRanking(source: string, body: string, quoted: boolean): string {

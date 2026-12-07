@@ -1,45 +1,97 @@
 /** 正式 v1.1 成绩发布；v1.0 档案仅供读取。 */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { replaceRanking, rankingTable } from './lib/protocol-publish.ts';
+import { extensionScores, missingExtensionSlots } from './lib/ranking-extension.ts';
+import {
+  assertExtensionCompatible, assertSamePublication, extensionSources, formatMissingSlots, groupExtensionParts,
+  hasPublishedExtension, parseRankingBlock, parseSyncArguments, publicationDate, publishRankingPatches, rankingBody,
+  type MissingSlot, type PublishedFile, type RankingBodyInput, type RankingPatch,
+} from './lib/ranking-provenance.ts';
 import { verifyReleaseEvidence } from './lib/protocol-evidence.ts';
-import { publicationScores } from './lib/protocol-results.ts';
+import { replaceRanking } from './lib/protocol-publish.ts';
+import { publicationScores, type RunResults } from './lib/protocol-results.ts';
 import { readRunResults } from './lib/report.ts';
+import type { ModelScore } from './lib/score.ts';
 
-const [directory, ...options] = process.argv.slice(2);
-let evidenceDir: string | undefined;
-const seen = new Set<string>();
-for (let index = 0; index < options.length; index += 2) {
-  const [flag, value] = options.slice(index, index + 2);
-  if (!value || value.startsWith('--') || seen.has(flag)) throw new Error(`无效发布参数: ${flag}`);
-  seen.add(flag);
-  if (flag === '--evidence') evidenceDir = value;
-  else if (flag !== '--version' || value !== 'v1.1') throw new Error('旧榜只读，发布版本只接受 v1.1');
-}
-if (!directory || directory.startsWith('--')) throw new Error('usage: node runners/sync-rankings.ts <formalRunDir> [--version v1.1] [--evidence <evidenceDir>]');
+const FILES = [
+  { file: 'README.md', chinese: true, quote: true, suffix: '' },
+  { file: 'README.en.md', chinese: false, quote: true, suffix: '' },
+  { file: 'rankings/v1.1.md', chinese: true, quote: false, suffix: '\n\n总分按未舍入值排序，真同分并列。' },
+] as const;
 
+const args = parseSyncArguments(process.argv.slice(2));
 const root = resolve(import.meta.dirname, '..');
-const runDir = resolve(root, directory);
-const data = readRunResults(runDir);
-const scores = publicationScores(data);
-verifyReleaseEvidence(data.protocol, evidenceDir ? resolve(root, evidenceDir) : resolve(runDir, 'release-evidence'));
-const date = data.meta.finishedAt?.slice(0, 10);
-if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('无有效运行完成日期');
-const banner = `<!-- PROTOCOL:v1.1 ${data.protocol.digest} -->`;
-const count = data.protocol.manifest.cases.length;
-const zh = rankingTable(scores, count, date, true);
-const en = rankingTable(scores, count, date, false);
-const patches = [
-  { file: 'README.md', body: `${banner}\n${zh}`, quote: true },
-  { file: 'README.en.md', body: `${banner}\n${en}`, quote: true },
-  { file: 'rankings/v1.1.md', body: `${banner}\n${zh}\n\n总分按未舍入值排序，真同分并列。`, quote: false },
-].map(({ file, body, quote }) => {
-  const path = resolve(root, file);
-  return { path, file, contents: replaceRanking(readFileSync(path, 'utf8'), body, quote) };
-});
+const baseDir = resolve(root, args.directory);
+const base = readRunResults(baseDir);
+const baseScores = publicationScores(base);
+verifyReleaseEvidence(base.protocol, args.evidenceDir ? resolve(root, args.evidenceDir) : resolve(baseDir, 'release-evidence'));
 
-for (const { file, path, contents } of patches) {
-  writeFileSync(path, contents);
-  console.log(`updated: ${file}`);
+const partDirs = args.parts.map((part) => resolve(root, part));
+if (partDirs.includes(baseDir)) throw new Error('扩榜来源不能与正式基线相同');
+const parts = partDirs.map(readRunResults);
+const sources = extensionSources(parts);
+const date = publicationDate(base.meta.finishedAt, parts.map(({ meta }) => meta.finishedAt));
+
+const snapshots = FILES.map((spec) => ({ ...spec, source: readFileSync(resolve(root, spec.file), 'utf8') }));
+// 扩榜须匹配已发布的基线；无扩榜来源时保留原有的正式榜发布入口。
+if (parts.length > 0 || snapshots.some(({ source, quote }) => hasPublishedExtension(source, quote))) {
+  const published: PublishedFile[] = snapshots.map(({ file, quote, source }) => ({
+    file, ranking: parseRankingBlock(source, quote),
+  }));
+  const anchor = { digest: base.protocol.digest, modelIds: baseScores.map(({ modelId }) => modelId) };
+  for (const entry of published) assertExtensionCompatible(entry.ranking, anchor, sources);
+  assertSamePublication(published);
+}
+const groups = groupExtensionParts(parts);
+
+const missing: MissingSlot[] = groups.flatMap((group) => missingExtensionSlots(base, group.parts));
+if (missing.length > 0) {
+  const report = formatMissingSlots(missing);
+  if (!args.check) throw new Error(`${report}\n扩榜来源不完整，拒绝发布`);
+  console.log(`${report}\n\n仅检查：来源不完整，未发布。`);
+} else {
+  publish(base, baseScores, groups, sources, date);
+}
+
+function publish(
+  baseRun: RunResults,
+  publishedScores: readonly ModelScore[],
+  extensionGroups: ReturnType<typeof groupExtensionParts>,
+  publishedSources: ReturnType<typeof extensionSources>,
+  finishedDate: string,
+): void {
+  const additions = extensionGroups.flatMap((group) => extensionScores(baseRun, group.parts));
+  const known = new Set(publishedSources.flatMap(({ modelIds }) => modelIds));
+  const unknown = additions.map(({ modelId }) => modelId).filter((modelId) => !known.has(modelId));
+  if (unknown.length > 0) throw new Error(`扩榜分数包含未知模型: ${unknown.join('、')}`);
+
+  const scored = new Set(additions.map(({ modelId }) => modelId));
+  const excluded = [...known].filter((modelId) => !scored.has(modelId)).sort();
+  const merged = [...publishedScores, ...additions];
+  if (new Set(merged.map(({ modelId }) => modelId)).size !== merged.length) {
+    throw new Error('扩榜模型与基线模型重复，拒绝发布');
+  }
+
+  const input: RankingBodyInput = { digest: baseRun.protocol.digest,
+    baseVersion: baseRun.protocol.manifest.opencodeVersion, sources: publishedSources, scores: merged,
+    count: baseRun.protocol.manifest.cases.length, date: finishedDate };
+  const bodyOf = (chinese: boolean): string => rankingBody(input, chinese);
+  const patches: RankingPatch[] = snapshots.map(({ file, chinese, quote, suffix, source }) => ({
+    path: resolve(root, file), file, expected: source,
+    contents: replaceRanking(source, `${bodyOf(chinese)}${suffix}`, quote),
+  }));
+
+  const summary = additions.length > 0
+    ? `新增 ${additions.length} 款模型：${additions.map(({ modelId }) => `\`${modelId}\``).join('、')}`
+    : '无新增模型，重放基线榜单';
+  if (excluded.length > 0) console.log(`未入扩榜（无合格完整分）：${excluded.map((id) => `\`${id}\``).join('、')}`);
+
+  if (args.check) {
+    console.log(`${bodyOf(true)}\n\n仅检查：来源完整，${summary}（未写入）。`);
+    return;
+  }
+  publishRankingPatches(patches);
+  for (const { file } of patches) console.log(`updated: ${file}`);
+  console.log(summary);
 }
