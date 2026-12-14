@@ -7,31 +7,38 @@
 > <!-- RANKING:START -->
 > <!-- PROTOCOL:v1.1 c7af9d80623ee93480d09dfeabb8218a8aea61e912fe9f2d6b3cc331b3ab292b -->
 > <!-- EXTENSION:v1.1 base=c7af9d80623ee93480d09dfeabb8218a8aea61e912fe9f2d6b3cc331b3ab292b -->
+> <!-- EXTENSION-SOURCE:{"runId":"0b5c559f-f490-43ac-8e44-a1d59059268c","digest":"ad3e9199184ec5ecbbde6dec0917cde09e22045fb5c15ddb3c7a90abfa0313e5","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-neon"],"harness":"agy","harnessVersion":"1.5.29"} -->
+> <!-- EXTENSION-SOURCE:{"runId":"20e3434a-d39d-4b5b-a5f5-42f8f614db8d","digest":"faa3ab2ba7ca5038058cfac7f8c65a4f04f35a7018d34f87a26dea3d1168e314","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-neon"],"harness":"agy","harnessVersion":"1.5.29"} -->
 > <!-- EXTENSION-SOURCE:{"runId":"56b0db28-aacb-4d06-a5ad-4bc034f77452","digest":"707e2b90ea1c622f7a96f86dd9a2642fb7196e5deb36f27b3d378447f64fba3b","opencodeVersion":"opencode v2.4.4","modelIds":["opencode-go/glm-5.4","opencode-go/kimi-k3.1-pro","opencode-go/minimax-m4","opencode-go/qwen4-max"]} -->
 > <!-- EXTENSION-SOURCE:{"runId":"97f067d5-b896-47c9-b99c-703a6e0ae71d","digest":"9fc20a1d81b0887fd33a2236dfe60418f334f23e8dbb9a5d27ade046a06aad75","opencodeVersion":"opencode v2.4.4","modelIds":["opencode-go/glm-5.4","opencode-go/kimi-k3.1-pro","opencode-go/minimax-m4","opencode-go/qwen4-max"]} -->
+> <!-- EXTENSION-SOURCE:{"runId":"c35a96e6-4280-4cf8-82be-409d3644e9b5","digest":"590237a1ce63b57babfb97decba6797380b1e257f47a419e36c005f68ed5e1ce","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-neon"],"harness":"agy","harnessVersion":"1.5.29"} -->
+> <!-- EXTENSION-SOURCE:{"runId":"ec67a5f3-a068-4592-8785-1c992ccd410d","digest":"4290c5758fef2d30a517de69e99ef9437ae53dcdabc98fa8032e21a976268e93","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-neon"],"harness":"agy","harnessVersion":"1.5.29"} -->
 > | # | Model | Score |
 > |---|---|---|
-> | 1 | `openai/gpt-6-luna` | **86.8** |
-> | 2 | `volc-a/deepseek-v4.1-flash` | **83.7** |
-> | 3 | `volc-a/deepseek-v4.1-flash-economy` | **83.6** |
-> | 4 | `openai/gpt-6.2-astra` | **80.1** |
-> | 5 | `opencode-go/kimi-k3.1-pro` | **79.6** |
-> | 6 | `openai/gpt-6.1-sol` | **79.2** |
-> | 7 | `kiro/claude-sonnet-5-5` | **78.8** |
-> | 8 | `volc-a/glm-5.3-flash` | **77.9** |
-> | 9 | `opencode-go/glm-5.4` | **77.5** |
-> | 10 | `openai/gpt-6.2-sol` | **76.9** |
-> | 11 | `openai/gpt-6-astra` | **76.3** |
-> | 12 | `opencode-go/qwen4-max` | **75.3** |
-> | 13 | `openai/gpt-6.1-terra` | **74.9** |
-> | 14 | `opencode-go/minimax-m4` | **74.9** |
-> | 15 | `volc-a/glm-5.3` | **71.1** |
-> | 16 | `volc-a/kimi-k3.1-pro` | **70.6** |
-> | 17 | `kiro/claude-opus-5-5` | **70.2** |
-> | 18 | `mimo/mimo-v2.6-flash` | **69.8** |
-> | 19 | `mimo/mimo-v2.6-pro` | **69.6** |
+> | 1 | `agy/gemini-4-neon` ‡ | **88.8** |
+> | 2 | `openai/gpt-6-luna` | **86.8** |
+> | 3 | `volc-a/deepseek-v4.1-flash` | **83.7** |
+> | 4 | `volc-a/deepseek-v4.1-flash-economy` | **83.6** |
+> | 5 | `openai/gpt-6.2-astra` | **80.1** |
+> | 6 | `opencode-go/kimi-k3.1-pro` | **79.6** |
+> | 7 | `openai/gpt-6.1-sol` | **79.2** |
+> | 8 | `kiro/claude-sonnet-5-5` | **78.8** |
+> | 9 | `volc-a/glm-5.3-flash` | **77.9** |
+> | 10 | `opencode-go/glm-5.4` | **77.5** |
+> | 11 | `openai/gpt-6.2-sol` | **76.9** |
+> | 12 | `openai/gpt-6-astra` | **76.3** |
+> | 13 | `opencode-go/qwen4-max` | **75.3** |
+> | 14 | `openai/gpt-6.1-terra` | **74.9** |
+> | 15 | `opencode-go/minimax-m4` | **74.9** |
+> | 16 | `volc-a/glm-5.3` | **71.1** |
+> | 17 | `volc-a/kimi-k3.1-pro` | **70.6** |
+> | 18 | `kiro/claude-opus-5-5` | **70.2** |
+> | 19 | `mimo/mimo-v2.6-flash` | **69.8** |
+> | 20 | `mimo/mimo-v2.6-pro` | **69.6** |
 >
-> 33 cases · 2026-12-07
+> 33 cases · 2026-12-11
+>
+> ‡ Run with the Antigravity CLI (agy 1.5.29) instead of opencode; tool calls, subagents and model switches are mapped from agy transcripts and graded with the same assertions.
 > <!-- RANKING:END -->
 >
 > ### 📊 [Final v1.0 rankings (archived)](rankings/v1.0.md)
@@ -78,7 +85,7 @@ Please do not use it for cross-comparison.
 | Use case | Why not |
 |---|---|
 | Comparing models against each other | The L0–L3 weights follow my own workflow (58% of my prompts are under 120 chars, 87% of sessions happen in one repo). Another team would get different conclusions |
-| Comparing harnesses against each other | The runner only ships an opencode adapter and reads `opencode.db` telemetry. Claude Code / Codex / Cursor cannot run it as-is |
+| Comparing harnesses against each other | The runner ships only an opencode adapter and an agy (Antigravity CLI) adapter. Each reads its own session records, and their system prompts and tools differ. Claude Code / Codex / Cursor cannot run it as-is. Rows marked `‡` were run with agy; see the [run log](rankings/v1.1.md#跑分记录) |
 | Citing as an industry benchmark | Only 1,053 sessions, all from one monorepo, and rewritten for de-identification |
 
 **Good for:**
