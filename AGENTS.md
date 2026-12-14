@@ -14,6 +14,7 @@ opencode 个人基准：用 `opencode run` 在 mockrepo 的 worktree 里跑 case
 - 并行只改调度：每个 case 的超时、断言、评分完全不变，结果按「模型声明顺序 → 用例顺序」合并。缺用例的模型整体排除出评分并写 `incomplete.md`，进程退出码 1。记录每次运行的并发度；评分和入榜不要求跨运行并发度一致。
 - 并行测试床在系统临时目录 `model-bench-run-*`，正常退出删除；SIGKILL/断电可能残留，确认无同步进程后手动删除。formal 的单 worker 路径仍支持冻结输入和补槽。
 - `run.maxTurns` 只在类型里声明，代码没用到。
+- `agy/` 前缀的模型走 Antigravity CLI adapter（`runners/lib/agy/`，配置在 `bench.config.jsonc` 的 `agy` 段），轨迹读 `~/.gemini/antigravity-cli/brain/<会话>/.system_generated/logs/transcript_full.jsonl`。agy 会自动升级，而发布器要求同一模型各批 `agy-harness.json` 的 `agyVersion` 一致，跨天分批跑前先核对 `agy --version`。
 
 ## 结果后处理（都读 `reports/<dir>/results.json`）
 

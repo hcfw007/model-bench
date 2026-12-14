@@ -2,6 +2,9 @@
  * 在既有正式榜上增补新跑出的模型。
  * 只读合并、按正式基线口径重算：正式基线不可改写，trial 不得伪装成 formal。
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import type { BenchConfig } from './config.ts';
 import {
   digestOf, expectedSlots as protocolExpectedSlots, isRepairable, slotKey,
@@ -17,6 +20,29 @@ export interface SlotIdentity {
   readonly repeatIndex: number;
 }
 
+export interface AgyHarnessModel {
+  readonly id: string;
+  readonly agyModel: string;
+}
+
+export interface AgyHarness {
+  readonly harness: 'agy';
+  readonly agyVersion: string;
+  readonly models: readonly AgyHarnessModel[];
+  readonly switchModel?: string;
+  readonly switchFallback?: string;
+}
+
+export interface ExtensionPart {
+  readonly run: RunResults;
+  readonly agyHarness?: AgyHarness;
+}
+
+export type ExtensionPartInput = RunResults | ExtensionPart;
+
+export const AGY_MODEL_PREFIX = 'agy/';
+export const AGY_HARNESS_FILE = 'agy-harness.json';
+
 const CONFIG_FILE = 'bench.config.jsonc';
 const RUNNER_FILE = 'runners/lib/turn-run-process.ts';
 /** git 2933662 给默认 process.env 增加可选 environment 参数，主基准行为不变，已审计为等价对。 */
@@ -24,6 +50,113 @@ const AUDITED_RUNNER_HASHES: ReadonlySet<string> = new Set([
   '79de186dd0dce283742b9a652d22d8ab85ed72aaa6fba79a8e15af3ade43f7cc',
   '54ade9ec7ed6cf575dd30ce0fe0031fc12b3d2de0c41cdcbb7a8e0ebfb272579',
 ]);
+
+/**
+ * agy 批次把执行层换成 Antigravity CLI，runner 侧的执行/CLI/协议文件随当前 HEAD 演进，
+ * 因此不做全量 manifest.files 比对；但题库、夹具、评分标准与判分层代码必须与正式基线逐字节一致，
+ * 保证 agy 轨迹经过完全相同的断言与计分逻辑。
+ */
+export const AGY_GRADING_PREFIXES = ['cases/', 'fixtures/', 'judges/'] as const;
+export const AGY_GRADING_RUNNER_FILES = [
+  'runners/lib/assert-artifacts.ts',
+  'runners/lib/assert-auto-tag.ts',
+  'runners/lib/assert-fanout.ts',
+  'runners/lib/assert-l3-intervention.ts',
+  'runners/lib/assert-l3-leader.ts',
+  'runners/lib/assert-tool-order.ts',
+  'runners/lib/assert-trajectory.ts',
+  'runners/lib/l2-review-handoff.ts',
+  'runners/lib/l2-test-report.ts',
+  'runners/lib/net-diff.ts',
+  'runners/lib/runner.ts',
+  'runners/lib/scenario-delivery-service.ts',
+  'runners/lib/scenario-delivery.ts',
+  'runners/lib/scenario-evidence.ts',
+  'runners/lib/scenario-grading.ts',
+  'runners/lib/scenario-json.ts',
+  'runners/lib/scenarios.ts',
+  'runners/lib/score.ts',
+  'runners/lib/trace-events.ts',
+  'runners/lib/turn-run-fixtures.ts',
+  'runners/lib/turn-run-worktree.ts',
+  'runners/lib/worktree.ts',
+] as const;
+
+export function asExtensionPart(input: ExtensionPartInput): ExtensionPart {
+  return 'run' in input ? input : { run: input };
+}
+
+/** part 的模型全部以 agy/ 开头视为 agy 批次；混用 agy 与非 agy 直接拒绝。 */
+export function isAgyBatch(models: readonly ModelIdentity[]): boolean {
+  const agyCount = models.filter(({ id }) => id.startsWith(AGY_MODEL_PREFIX)).length;
+  if (agyCount > 0 && agyCount !== models.length) {
+    throw new Error('增补来源不能混用 agy 与非 agy 模型');
+  }
+  return agyCount > 0;
+}
+
+export function parseAgyHarness(raw: unknown): AgyHarness {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error(`${AGY_HARNESS_FILE} 格式无效`);
+  }
+  const data = raw as Record<string, unknown>;
+  if (data.harness !== 'agy') throw new Error(`${AGY_HARNESS_FILE} 的 harness 必须为 agy`);
+  if (typeof data.agyVersion !== 'string' || data.agyVersion.trim() === '') {
+    throw new Error(`${AGY_HARNESS_FILE} 缺少有效的 agyVersion`);
+  }
+  if (!Array.isArray(data.models) || data.models.length === 0) {
+    throw new Error(`${AGY_HARNESS_FILE} 缺少有效的 models 列表`);
+  }
+  const seen = new Set<string>();
+  const models: AgyHarnessModel[] = [];
+  for (const entry of data.models) {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error(`${AGY_HARNESS_FILE} models 条目格式无效`);
+    }
+    const { id, agyModel } = entry as Record<string, unknown>;
+    if (typeof id !== 'string' || id.trim() === '' || typeof agyModel !== 'string' || agyModel.trim() === '') {
+      throw new Error(`${AGY_HARNESS_FILE} models 条目缺少有效的 id 或 agyModel`);
+    }
+    if (seen.has(id)) throw new Error(`${AGY_HARNESS_FILE} models 包含重复 id: ${id}`);
+    seen.add(id);
+    models.push({ id, agyModel });
+  }
+  if (data.switchModel !== undefined && data.switchModel !== null && typeof data.switchModel !== 'string') {
+    throw new Error(`${AGY_HARNESS_FILE} switchModel 格式无效`);
+  }
+  if (data.switchFallback !== undefined && data.switchFallback !== null && typeof data.switchFallback !== 'string') {
+    throw new Error(`${AGY_HARNESS_FILE} switchFallback 格式无效`);
+  }
+  return {
+    harness: 'agy',
+    agyVersion: data.agyVersion,
+    models,
+    ...(typeof data.switchModel === 'string' ? { switchModel: data.switchModel } : {}),
+    ...(typeof data.switchFallback === 'string' ? { switchFallback: data.switchFallback } : {}),
+  };
+}
+
+export function readAgyHarness(dir: string): AgyHarness | undefined {
+  const path = resolve(dir, AGY_HARNESS_FILE);
+  if (!existsSync(path)) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, 'utf8')) as unknown;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`${AGY_HARNESS_FILE} JSON 解析失败: ${detail}`);
+  }
+  return parseAgyHarness(parsed);
+}
+
+export function assertAgyHarness(run: RunResults, agyHarness: AgyHarness | undefined): AgyHarness {
+  if (agyHarness === undefined) throw new Error(`agy 增补来源缺少 ${AGY_HARNESS_FILE}`);
+  const valid = parseAgyHarness(agyHarness);
+  const covered = new Set(valid.models.map(({ id }) => id));
+  const missing = run.protocol.models.map(({ id }) => id).filter((id) => !covered.has(id));
+  if (missing.length > 0) throw new Error(`${AGY_HARNESS_FILE} 未覆盖全部模型: ${missing.join('、')}`);
+  return valid;
+}
 
 function withoutComments(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutComments);
@@ -100,14 +233,60 @@ function assertCasesMatch(reference: readonly ProtocolCase[], subject: readonly 
   }
 }
 
-function assertSource(base: RunResults, part: RunResults, runIds: Set<string>, opencode: string | undefined): string {
-  validateResults(part);
-  const { manifest, runId, repair } = part.protocol;
-  if (repair !== undefined || (part.repairs?.length ?? 0) > 0) throw new Error('增补来源不得含补槽');
+function isGradingAsset(path: string): boolean {
+  return AGY_GRADING_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
+function assertAgyGradingFiles(
+  reference: Readonly<Record<string, string>>,
+  subject: Readonly<Record<string, string>>,
+): void {
+  const refAssets = Object.keys(reference).filter(isGradingAsset).sort();
+  const subAssets = Object.keys(subject).filter(isGradingAsset).sort();
+  if (refAssets.length === 0) throw new Error('正式基线缺少判分资产条目');
+  const refSet = new Set(refAssets);
+  const subSet = new Set(subAssets);
+  for (const path of refAssets) {
+    if (!subSet.has(path)) throw new Error(`agy 增补来源缺少判分输入文件: ${path}`);
+  }
+  for (const path of subAssets) {
+    if (!refSet.has(path)) throw new Error(`agy 增补来源含基线外判分输入文件: ${path}`);
+  }
+  for (const path of [...refAssets, ...AGY_GRADING_RUNNER_FILES]) {
+    const expected = reference[path];
+    const actual = subject[path];
+    if (expected === undefined) throw new Error(`正式基线缺少判分输入文件: ${path}`);
+    if (actual === undefined) throw new Error(`agy 增补来源缺少判分输入文件: ${path}`);
+    if (actual !== expected) throw new Error(`agy 增补来源判分输入与正式基线不一致: ${path}`);
+  }
+}
+
+interface SourceVersions {
+  readonly opencode: string | undefined;
+  readonly agyVersion: string | undefined;
+}
+
+interface VerifiedSource extends SourceVersions {
+  readonly agy: boolean;
+}
+
+function assertSource(
+  base: RunResults,
+  part: ExtensionPart,
+  runIds: Set<string>,
+  versions: SourceVersions,
+): VerifiedSource {
+  const { run, agyHarness } = part;
+  validateResults(run);
+  const { manifest, runId, repair, models } = run.protocol;
+  const agy = isAgyBatch(models);
+  const harness = agy ? assertAgyHarness(run, agyHarness) : undefined;
+  if (!agy && agyHarness !== undefined) throw new Error(`非 agy 增补来源不得附带 ${AGY_HARNESS_FILE}`);
+  if (repair !== undefined || (run.repairs?.length ?? 0) > 0) throw new Error('增补来源不得含补槽');
   if (manifest.mode !== 'trial') throw new Error('增补来源必须是 trial 试跑');
   if (runIds.has(runId)) throw new Error(`增补来源 runId 重复: ${runId}`);
-  if (part.meta.workers.some(({ status }) => status !== 'complete')) throw new Error('增补来源存在未完整 worker');
-  if (part.results.some(({ outcome }) => isRepairable(outcome))) throw new Error('增补来源存在未解决故障，不可补选');
+  if (run.meta.workers.some(({ status }) => status !== 'complete')) throw new Error('增补来源存在未完整 worker');
+  if (run.results.some(({ outcome }) => isRepairable(outcome))) throw new Error('增补来源存在未解决故障，不可补选');
   const reference = base.protocol.manifest;
   if (manifest.repeat !== reference.repeat) throw new Error('增补来源重复次数与正式基线不一致');
   if (manifest.benchmarkVersion !== reference.benchmarkVersion) throw new Error('增补来源基准版本与正式基线不一致');
@@ -116,15 +295,27 @@ function assertSource(base: RunResults, part: RunResults, runIds: Set<string>, o
   if (digestOf(manifest.weights) !== digestOf(reference.weights)) throw new Error('增补来源层权与正式基线不一致');
   if (digestOf(manifest.handoff ?? null) !== digestOf(reference.handoff ?? null)) throw new Error('增补来源接棒映射与正式基线不一致');
   if (manifest.suiteDigest !== reference.suiteDigest) throw new Error('增补来源题库摘要与正式基线不一致');
-  if (digestOf(normalizedFiles(manifest.files)) !== digestOf(normalizedFiles(reference.files))) {
+  if (agy) {
+    assertAgyGradingFiles(reference.files, manifest.files);
+  } else if (digestOf(normalizedFiles(manifest.files)) !== digestOf(normalizedFiles(reference.files))) {
     throw new Error('增补来源冻结输入与正式基线不一致');
   }
-  if (digestOf(semanticConfig(part.config)) !== digestOf(semanticConfig(base.config))) {
+  if (digestOf(semanticConfig(run.config)) !== digestOf(semanticConfig(base.config))) {
     throw new Error('增补来源配置语义与正式基线不一致');
   }
-  if (opencode !== undefined && manifest.opencodeVersion !== opencode) throw new Error('增补来源之间 OpenCode 版本不一致');
+  if (agy) {
+    if (versions.agyVersion !== undefined && harness!.agyVersion !== versions.agyVersion) {
+      throw new Error('增补来源之间 agy 版本不一致');
+    }
+  } else if (versions.opencode !== undefined && manifest.opencodeVersion !== versions.opencode) {
+    throw new Error('增补来源之间 OpenCode 版本不一致');
+  }
   assertCasesMatch(reference.cases, manifest.cases);
-  return manifest.opencodeVersion;
+  return {
+    agy,
+    opencode: agy ? versions.opencode : manifest.opencodeVersion,
+    agyVersion: agy ? harness!.agyVersion : versions.agyVersion,
+  };
 }
 
 interface ExtensionSource {
@@ -132,37 +323,43 @@ interface ExtensionSource {
   readonly rows: readonly CaseResult[];
 }
 
-function collectSources(base: RunResults, parts: readonly RunResults[]): ExtensionSource {
+function collectSources(base: RunResults, inputs: readonly ExtensionPartInput[]): ExtensionSource {
   publicationScores(base);
-  if (parts.length === 0) throw new Error('缺少增补来源');
+  if (inputs.length === 0) throw new Error('缺少增补来源');
   const baseModels = new Set(base.protocol.models.map(({ id }) => id));
   const runIds = new Set<string>([base.protocol.runId]);
   const models = new Map<string, ModelIdentity>();
   const rows: CaseResult[] = [];
   const slots = new Set<string>();
-  let opencode: string | undefined;
-  for (const part of parts) {
-    opencode = assertSource(base, part, runIds, opencode);
-    runIds.add(part.protocol.runId);
-    for (const model of part.protocol.models) {
+  let versions: SourceVersions = { opencode: undefined, agyVersion: undefined };
+  for (const input of inputs) {
+    const part = asExtensionPart(input);
+    const verified = assertSource(base, part, runIds, versions);
+    versions = { opencode: verified.opencode, agyVersion: verified.agyVersion };
+    const { run } = part;
+    runIds.add(run.protocol.runId);
+    for (const model of run.protocol.models) {
       if (model.variant !== 'high' || model.id !== model.model) throw new Error(`增补模型必须使用官方 high 档位: ${model.id}`);
       if (baseModels.has(model.id)) throw new Error(`增补模型与正式基线冲突: ${model.id}`);
       const seen = models.get(model.id);
       if (seen && digestOf(seen) !== digestOf(model)) throw new Error(`增补模型身份不一致: ${model.id}`);
       models.set(model.id, model);
     }
-    const identities = new Map(part.protocol.models.map((model) => [model.id, model]));
+    const identities = new Map(run.protocol.models.map((model) => [model.id, model]));
     const declaredRefs = new Set([...identities.values()].map(declaredModelRef));
-    for (const row of part.results) {
+    for (const row of run.results) {
       const identity = identities.get(row.modelId);
       if (identity === undefined) throw new Error(`增补来源含未声明模型: ${row.modelId}`);
       const declared = declaredModelRef(identity);
       if (row.actualModelRef !== undefined && row.actualModelRef !== declared) {
         const trigger = row.quotaFallback?.trigger.modelRef;
-        if (!permittedQuotaFallback(row, declared, part.config.run.quotaFallback)
+        if (verified.agy || !permittedQuotaFallback(row, declared, run.config.run.quotaFallback)
           || trigger === undefined || !declaredRefs.has(trigger)) {
           throw new Error(`增补来源实际执行模型与声明不一致: ${declared} → ${row.actualModelRef}`);
         }
+      }
+      if (verified.agy && row.quotaFallback !== undefined) {
+        throw new Error(`agy 增补来源不允许配额回退: ${declared}`);
       }
       const key = rowKey(row);
       if (slots.has(key)) throw new Error(`增补来源槽位重叠: ${key}`);
@@ -187,7 +384,7 @@ function missingSlots(base: RunResults, source: ExtensionSource): SlotIdentity[]
 }
 
 /** 增补来源相对正式基线仍缺的槽位（每款模型需 33 题 × 3 次齐全）。 */
-export function missingExtensionSlots(base: RunResults, parts: readonly RunResults[]): SlotIdentity[] {
+export function missingExtensionSlots(base: RunResults, parts: readonly ExtensionPartInput[]): SlotIdentity[] {
   return missingSlots(base, collectSources(base, parts));
 }
 
@@ -195,7 +392,7 @@ export function missingExtensionSlots(base: RunResults, parts: readonly RunResul
  * 把 29+4 这类互补 trial 按正式基线 33 题重算，产出可直接入榜的高档正式分数。
  * 违约模型整款剔除；正式基线本身与原始记录一律不改。
  */
-export function extensionScores(base: RunResults, parts: readonly RunResults[]): ModelScore[] {
+export function extensionScores(base: RunResults, parts: readonly ExtensionPartInput[]): ModelScore[] {
   const source = collectSources(base, parts);
   const missing = missingSlots(base, source);
   if (missing.length > 0) throw new Error(`增补来源缺少 ${missing.length} 个协议槽位`);

@@ -150,4 +150,5 @@ await (await import('./checks/protocol.ts')).runProtocolTests();
 await (await import('./checks/ranking-extension.ts')).runRankingExtensionTests();
 await (await import('./checks/sync-rankings.ts')).runSyncRankingsTests();
 await (await import('./checks/cli.ts')).runCliTests();
-console.log('✓ selftest 全部通过：基础断言 / 净产物 / 逐轮轨迹 / 离线场景 / 编排 / 发布协议');
+await (await import('./checks/agy-trace.ts')).runAgyTraceTests();
+console.log('✓ selftest 全部通过：基础断言 / 净产物 / 逐轮轨迹 / 离线场景 / 编排 / 发布协议 / agy 适配');

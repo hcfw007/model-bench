@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { extensionScores, missingExtensionSlots } from './lib/ranking-extension.ts';
+import { extensionScores, missingExtensionSlots, readAgyHarness, type ExtensionPart } from './lib/ranking-extension.ts';
 import {
   assertExtensionCompatible, assertSamePublication, extensionSources, formatMissingSlots, groupExtensionParts,
   hasPublishedExtension, parseRankingBlock, parseSyncArguments, publicationDate, publishRankingPatches, rankingBody,
@@ -27,11 +27,17 @@ const base = readRunResults(baseDir);
 const baseScores = publicationScores(base);
 verifyReleaseEvidence(base.protocol, args.evidenceDir ? resolve(root, args.evidenceDir) : resolve(baseDir, 'release-evidence'));
 
+function readExtensionPart(dir: string): ExtensionPart {
+  const run = readRunResults(dir);
+  const agyHarness = readAgyHarness(dir);
+  return agyHarness === undefined ? { run } : { run, agyHarness };
+}
+
 const partDirs = args.parts.map((part) => resolve(root, part));
 if (partDirs.includes(baseDir)) throw new Error('扩榜来源不能与正式基线相同');
-const parts = partDirs.map(readRunResults);
+const parts = partDirs.map(readExtensionPart);
 const sources = extensionSources(parts);
-const date = publicationDate(base.meta.finishedAt, parts.map(({ meta }) => meta.finishedAt));
+const date = publicationDate(base.meta.finishedAt, parts.map(({ run }) => run.meta.finishedAt));
 
 const snapshots = FILES.map((spec) => ({ ...spec, source: readFileSync(resolve(root, spec.file), 'utf8') }));
 // 扩榜须匹配已发布的基线；无扩榜来源时保留原有的正式榜发布入口。

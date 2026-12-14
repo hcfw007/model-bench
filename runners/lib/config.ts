@@ -23,6 +23,13 @@ export interface ModelSpec {
   note?: string;
 }
 
+export interface AgyConfig {
+  bin: string;
+  brainDir: string;
+  switchModel?: string;
+  switchFallback?: string;
+}
+
 export interface BenchConfig {
   bench: {
     name: string;
@@ -34,6 +41,7 @@ export interface BenchConfig {
     reportsDir: string;
   };
   models: ModelSpec[];
+  agy?: AgyConfig;
   run: {
     repeat: number;
     concurrency: number;
@@ -59,6 +67,7 @@ export function loadConfig(configPath: string): BenchConfig {
   cfg.bench.mockRepo = resolve(base, cfg.bench.mockRepo);
   cfg.bench.worktreeRoot = resolve(base, cfg.bench.worktreeRoot);
   cfg.bench.reportsDir = resolve(base, cfg.bench.reportsDir);
+  if (cfg.agy) cfg.agy.brainDir = expandHome(cfg.agy.brainDir);
   return cfg;
 }
 

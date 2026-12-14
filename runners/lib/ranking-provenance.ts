@@ -8,7 +8,11 @@ import { dirname, resolve } from 'node:path';
 
 import { digestOf, sha256 } from './protocol.ts';
 import type { RunResults } from './protocol-results.ts';
-import { rankingTable } from './protocol-publish.ts';
+import { rankingTable, type RankingTableOptions } from './protocol-publish.ts';
+import {
+  AGY_HARNESS_FILE, asExtensionPart, assertAgyHarness, isAgyBatch,
+  type ExtensionPart, type ExtensionPartInput,
+} from './ranking-extension.ts';
 import type { ModelScore } from './score.ts';
 
 export interface ExtensionSource {
@@ -16,6 +20,8 @@ export interface ExtensionSource {
   readonly digest: string;
   readonly opencodeVersion: string;
   readonly modelIds: readonly string[];
+  readonly harness?: 'agy';
+  readonly harnessVersion?: string;
 }
 
 export interface PublishedRanking {
@@ -38,7 +44,7 @@ export interface MissingSlot {
 
 export interface ExtensionGroup {
   readonly modelIds: readonly string[];
-  readonly parts: readonly RunResults[];
+  readonly parts: readonly ExtensionPart[];
 }
 
 export interface SyncArguments {
@@ -67,7 +73,7 @@ export interface RankingBodyInput {
 const PROTOCOL_MARKER = /^<!-- PROTOCOL:v1\.1 ([a-f0-9]{64}) -->$/;
 const BASE_MARKER = /^<!-- EXTENSION:v1\.1 base=([a-f0-9]{64}) -->$/;
 const SOURCE_MARKER = '<!-- EXTENSION-SOURCE:';
-const ROW = /^\| \d+ \| `([^`]+)`(?: †)? \| \*\*\d+\.\d\*\* \|$/;
+const ROW = /^\| \d+ \| `([^`]+)`(?: [†‡])? \| \*\*\d+\.\d\*\* \|$/;
 const HASH = /^[a-f0-9]{64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -106,17 +112,26 @@ function rankingLines(source: string, quoted: boolean): string[] {
 }
 
 function parseSource(line: string): ExtensionSource {
-  const payload = JSON.parse(line.slice(SOURCE_MARKER.length, -' -->'.length)) as Partial<ExtensionSource>;
+  const raw = JSON.parse(line.slice(SOURCE_MARKER.length, -' -->'.length)) as unknown;
+  assertCondition(raw !== null && typeof raw === 'object' && !Array.isArray(raw), '扩榜来源标记无效');
+  const payload = raw as Partial<ExtensionSource>;
   assertCondition(typeof payload.runId === 'string' && payload.runId !== ''
     && typeof payload.digest === 'string' && HASH.test(payload.digest)
     && typeof payload.opencodeVersion === 'string' && payload.opencodeVersion !== ''
     && Array.isArray(payload.modelIds) && payload.modelIds.length > 0
     && payload.modelIds.every((id) => typeof id === 'string' && id !== ''), '扩榜来源标记无效');
+  const hasHarness = payload.harness !== undefined || payload.harnessVersion !== undefined;
+  if (hasHarness) {
+    assertCondition(payload.harness === 'agy'
+      && typeof payload.harnessVersion === 'string' && payload.harnessVersion.trim() !== '',
+    '扩榜来源标记无效');
+  }
   return {
     runId: payload.runId,
     digest: payload.digest,
     opencodeVersion: payload.opencodeVersion,
     modelIds: [...payload.modelIds],
+    ...(payload.harness !== undefined ? { harness: payload.harness, harnessVersion: payload.harnessVersion } : {}),
   };
 }
 
@@ -187,6 +202,11 @@ function assertIncomingSources(sources: readonly ExtensionSource[]): void {
     assertCondition(HASH.test(source.digest), `扩榜来源摘要无效: ${source.runId}`);
     assertCondition(source.modelIds.length > 0, `扩榜来源没有模型: ${source.runId}`);
     assertCondition(new Set(source.modelIds).size === source.modelIds.length, `扩榜来源模型重复: ${source.runId}`);
+    if (source.harness !== undefined || source.harnessVersion !== undefined) {
+      assertCondition(source.harness === 'agy'
+        && typeof source.harnessVersion === 'string' && source.harnessVersion.trim() !== '',
+      `扩榜来源执行器信息无效: ${source.runId}`);
+    }
   }
 }
 
@@ -219,6 +239,8 @@ export function assertExtensionCompatible(
     assertCondition(current !== undefined, `已发布扩榜来源遗失: ${source.runId}`);
     assertCondition(current.digest === source.digest, `已发布扩榜来源摘要变化: ${source.runId}`);
     assertCondition(sameSet(current.modelIds, source.modelIds), `已发布扩榜来源模型集变化: ${source.runId}`);
+    assertCondition(current.harness === source.harness && current.harnessVersion === source.harnessVersion,
+      `已发布扩榜来源执行器变化: ${source.runId}`);
   }
   // 来源记录保留各批全模型名单（含违约失格模型），新批次不得借换源重测同名模型。
   const publishedRuns = new Set(published.sources.map(({ runId }) => runId));
@@ -253,25 +275,40 @@ function sourceDigest(part: RunResults): string {
   return digestOf({ manifest: part.protocol.manifest, results: part.results });
 }
 
-export function extensionSources(parts: readonly RunResults[]): readonly ExtensionSource[] {
+export function extensionSources(inputs: readonly ExtensionPartInput[]): readonly ExtensionSource[] {
   const runIds = new Set<string>();
-  return parts.map((part) => {
-    const { runId, manifest } = part.protocol;
+  return inputs.map((input) => {
+    const { run, agyHarness } = asExtensionPart(input);
+    const { runId, manifest, models } = run.protocol;
     assertCondition(!runIds.has(runId), `扩榜来源重复: ${runId}`);
     runIds.add(runId);
-    const modelIds = sortedModelIds(part);
+    const modelIds = sortedModelIds(run);
     assertCondition(modelIds.length > 0, `扩榜来源没有模型: ${runId}`);
-    return { runId, digest: sourceDigest(part),
+    const agy = isAgyBatch(models);
+    if (agy) {
+      const harness = assertAgyHarness(run, agyHarness);
+      return {
+        runId,
+        digest: sourceDigest(run),
+        opencodeVersion: manifest.opencodeVersion,
+        modelIds,
+        harness: 'agy' as const,
+        harnessVersion: harness.agyVersion,
+      };
+    }
+    assertCondition(agyHarness === undefined, `非 agy 增补来源不得附带 ${AGY_HARNESS_FILE}`);
+    return { runId, digest: sourceDigest(run),
       opencodeVersion: manifest.opencodeVersion, modelIds };
   }).sort((left, right) => compareText(left.runId, right.runId));
 }
 
 /** 同一模型集的可互补批次归为一组，分组之间模型不可重叠。 */
-export function groupExtensionParts(parts: readonly RunResults[]): readonly ExtensionGroup[] {
-  const groups = new Map<string, RunResults[]>();
-  for (const part of parts) {
-    const modelIds = sortedModelIds(part);
-    assertCondition(modelIds.length > 0, `扩榜来源没有模型: ${part.protocol.runId}`);
+export function groupExtensionParts(inputs: readonly ExtensionPartInput[]): readonly ExtensionGroup[] {
+  const groups = new Map<string, ExtensionPart[]>();
+  for (const input of inputs) {
+    const part = asExtensionPart(input);
+    const modelIds = sortedModelIds(part.run);
+    assertCondition(modelIds.length > 0, `扩榜来源没有模型: ${part.run.protocol.runId}`);
     const key = modelIds.join('\u0000');
     groups.set(key, [...(groups.get(key) ?? []), part]);
   }
@@ -288,13 +325,43 @@ export function groupExtensionParts(parts: readonly RunResults[]): readonly Exte
 }
 
 export function sourceMarker(source: ExtensionSource): string {
-  const payload = JSON.stringify({ runId: source.runId, digest: source.digest,
-    opencodeVersion: source.opencodeVersion, modelIds: [...source.modelIds] });
+  const payload = JSON.stringify({
+    runId: source.runId,
+    digest: source.digest,
+    opencodeVersion: source.opencodeVersion,
+    modelIds: [...source.modelIds],
+    ...(source.harness !== undefined ? { harness: source.harness } : {}),
+    ...(source.harnessVersion !== undefined ? { harnessVersion: source.harnessVersion } : {}),
+  });
   return `${SOURCE_MARKER}${payload} -->`;
 }
 
+function agyTableOptions(
+  sources: readonly ExtensionSource[],
+  scores: readonly ModelScore[],
+): RankingTableOptions {
+  const scored = new Set(scores.map(({ modelId }) => modelId));
+  const agyModelIds = new Set<string>();
+  const versions = new Set<string>();
+  for (const source of sources) {
+    if (source.harness !== 'agy') continue;
+    let present = false;
+    for (const modelId of source.modelIds) {
+      if (!scored.has(modelId)) continue;
+      agyModelIds.add(modelId);
+      present = true;
+    }
+    if (present) {
+      assertCondition(typeof source.harnessVersion === 'string' && source.harnessVersion.trim() !== '',
+        `agy 扩榜来源缺少版本号: ${source.runId}`);
+      versions.add(source.harnessVersion);
+    }
+  }
+  return agyModelIds.size === 0 ? {} : { agyModelIds, agyVersions: [...versions].sort(compareText) };
+}
+
 export function rankingBody(input: RankingBodyInput, chinese: boolean): string {
-  const table = rankingTable(input.scores, input.count, input.date, chinese);
+  const table = rankingTable(input.scores, input.count, input.date, chinese, agyTableOptions(input.sources, input.scores));
   const anchors = input.sources.length === 0
     ? []
     : [`<!-- EXTENSION:v1.1 base=${input.digest} -->`, ...input.sources.map(sourceMarker)];

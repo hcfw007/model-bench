@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 
 import { netDiff, snapshotTree } from './net-diff.ts';
 import type { startScenario } from './scenarios.ts';
-import { collectTrace, type Trace } from './trace.ts';
+import { collectTrace, type RecordedTrace, type Trace } from './trace.ts';
 import { hiddenTestsIntact, type HiddenTest } from './turn-run-fixtures.ts';
 import { errorMessage, findSessionByTitle } from './turn-run-process.ts';
 import type { TurnCheckpoint, TurnProcess } from './turn-run-types.ts';
@@ -17,12 +17,18 @@ export interface CaptureContext {
   readonly baseline: string;
 }
 
+export interface TurnObservation {
+  readonly sessionId: string | null;
+  readonly trace: RecordedTrace | null;
+}
+
 interface CaptureOptions {
   readonly ctx: CaptureContext;
   readonly turn: number;
   readonly modelRef: string;
   readonly sessionId: string | null;
   readonly process: TurnProcess;
+  readonly observe?: () => TurnObservation;
 }
 
 interface CapturedTurn {
@@ -50,6 +56,7 @@ export function captureTurn(opts: CaptureOptions): CapturedTurn {
   }
 
   const observation = attempt('trace collection', () => {
+    if (opts.observe) return opts.observe();
     const sessionId = opts.sessionId ?? findSessionByTitle(ctx.db, ctx.title);
     return { sessionId, trace: collectTrace(ctx.db, sessionId) };
   });

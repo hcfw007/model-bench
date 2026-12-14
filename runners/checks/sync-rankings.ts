@@ -7,10 +7,11 @@ import { join } from 'node:path';
 import { digestOf, sha256, type ProtocolManifest } from '../lib/protocol.ts';
 import { rankingTable, replaceRanking } from '../lib/protocol-publish.ts';
 import type { RunResults } from '../lib/protocol-results.ts';
+import type { AgyHarness } from '../lib/ranking-extension.ts';
 import {
   assertExtensionCompatible, assertSamePublication, extensionSources, formatMissingSlots, groupExtensionParts,
   hasPublishedExtension, parseRankingBlock, parseSyncArguments, publicationDate, publishRankingPatches,
-  rankingBody, type ExtensionSource,
+  rankingBody, sourceMarker, type ExtensionSource,
 } from '../lib/ranking-provenance.ts';
 import type { ModelScore } from '../lib/score.ts';
 
@@ -70,8 +71,8 @@ function testRoundTrip(): void {
     assert.match(body, /"modelIds":\["bench\/b","bench\/c"\]/);
     assert.match(body, /"opencodeVersion":"opencode v2\.4\.2"/);
     assert.match(body, /\| \d+ \| `bench\/b` \| \*\*80\.0\*\* \|/, '榜单使用普通表格');
-    assert.doesNotMatch(body, /†|扩榜说明|Incremental batches|以下名次来自增量批次/,
-      '中英文渲染均不得出现可见扩榜说明或 †');
+    assert.doesNotMatch(body, /[†‡]|扩榜说明|Incremental batches|以下名次来自增量批次/,
+      '中英文渲染均不得出现可见扩榜说明、† 或 opencode 批次的 ‡');
     assert.deepEqual(parseRankingBlock(quoted(body), true).sources, sources, '中英文渲染都必须可核验来源');
   }
   assert.equal(rankingBody({ ...draft, sources: parsed.sources }, true), bodyZh, '同来源重复渲染必须幂等');
@@ -158,7 +159,7 @@ function testGrouping(): void {
   const other = part('run-3', ['bench/d']);
   const groups = groupExtensionParts([other, first, complement]);
   assert.deepEqual(groups.map(({ modelIds }) => modelIds), [['bench/b', 'bench/c'], ['bench/d']]);
-  assert.deepEqual(groups[0].parts.map(({ protocol }) => protocol.runId).sort(), ['run-1', 'run-2']);
+  assert.deepEqual(groups[0].parts.map(({ run }) => run.protocol.runId).sort(), ['run-1', 'run-2']);
   assert.throws(() => groupExtensionParts([first, part('run-4', ['bench/c', 'bench/d'])]), /分组模型重叠/);
   assert.throws(() => groupExtensionParts([part('run-5', [])]), /没有模型/);
 
@@ -260,6 +261,125 @@ function testLegacyEntry(): void {
   assert.throws(() => publicationDate('not-a-date', []), /完成日期/);
 }
 
+function testAgyProvenance(): void {
+  const opencodeSource: ExtensionSource = {
+    runId: 'run-open',
+    digest: PART_DIGEST,
+    opencodeVersion: 'opencode v2.4.4',
+    modelIds: ['opencode-go/glm-5.4'],
+  };
+  assert.equal(
+    sourceMarker(opencodeSource),
+    `<!-- EXTENSION-SOURCE:{"runId":"run-open","digest":"${PART_DIGEST}","opencodeVersion":"opencode v2.4.4","modelIds":["opencode-go/glm-5.4"]} -->`,
+    'opencode 批次的 EXTENSION-SOURCE 标记必须保持字节不变',
+  );
+
+  const agySource: ExtensionSource = {
+    runId: 'run-agy',
+    digest: 'c'.repeat(64),
+    opencodeVersion: 'opencode v2.5.1',
+    modelIds: ['agy/gemini-4-neon'],
+    harness: 'agy',
+    harnessVersion: '1.5.28',
+  };
+  const agyMarker = sourceMarker(agySource);
+  assert.equal(
+    agyMarker,
+    `<!-- EXTENSION-SOURCE:{"runId":"run-agy","digest":"${'c'.repeat(64)}","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-neon"],"harness":"agy","harnessVersion":"1.5.28"} -->`,
+  );
+
+  // extensionSources 支持 agy 批次并校验 harness
+  const agyHarness: AgyHarness = {
+    harness: 'agy',
+    agyVersion: '1.5.28',
+    models: [{ id: 'agy/gemini-4-neon', agyModel: 'gemini-4-neon' }],
+  };
+  const openPart = part('run-open', ['opencode-go/glm-5.4'], 'opencode v2.4.4');
+  const agyRun = part('run-agy', ['agy/gemini-4-neon'], 'opencode v2.5.1');
+  const extracted = extensionSources([openPart, { run: agyRun, agyHarness }]);
+  assert.equal(extracted.length, 2);
+  assert.equal(extracted[0].harness, 'agy');
+  assert.equal(extracted[0].harnessVersion, '1.5.28');
+  assert.equal('harness' in extracted[1], false);
+  assert.equal('harnessVersion' in extracted[1], false);
+  assert.throws(() => extensionSources([agyRun]), /缺少 agy-harness\.json/);
+  assert.throws(() => extensionSources([part('run-mix', ['agy/a', 'opencode-go/b'])]), /混用 agy 与非 agy/);
+  assert.throws(() => extensionSources([{ run: openPart, agyHarness }]), /非 agy/);
+
+  // 渲染 ‡ 与中英文脚注；非 agy 行不得出现 ‡ 或 †
+  const draft = {
+    digest: DIGEST,
+    sources: [opencodeSource, agySource],
+    scores: [
+      { ...score('agy/gemini-4-neon', 88), exactTotal: '88/100' },
+      { ...score('bench/a', 86), exactTotal: '86/100' },
+      { ...score('opencode-go/glm-5.4', 77.5), exactTotal: '775/1000' },
+    ],
+    count: 33,
+    date: '2026-12-11',
+  };
+  const bodyZh = rankingBody(draft, true);
+  const bodyEn = rankingBody(draft, false);
+  assert.match(bodyZh, /^\| 1 \| `agy\/gemini-4-neon` ‡ \| \*\*88\.0\*\* \|$/m);
+  assert.match(bodyZh, /^\| 2 \| `bench\/a` \| \*\*86\.0\*\* \|$/m);
+  assert.match(bodyZh, /^\| 3 \| `opencode-go\/glm-5\.4` \| \*\*77\.5\*\* \|$/m);
+  assert.doesNotMatch(bodyZh, /†/);
+  assert.match(bodyZh, /33 个用例 · 2026-12-11\n\n‡ 用 Antigravity CLI（agy 1\.5\.28）执行，不是 opencode；工具调用、子代理与换模型轨迹从 agy 会话记录映射成同一格式，按相同断言判分。$/);
+  assert.match(bodyEn, /^\| 1 \| `agy\/gemini-4-neon` ‡ \| \*\*88\.0\*\* \|$/m);
+  assert.match(bodyEn, /33 cases · 2026-12-11\n\n‡ Run with the Antigravity CLI \(agy 1\.5\.28\) instead of opencode; tool calls, subagents and model switches are mapped from agy transcripts and graded with the same assertions\.$/);
+  assert.doesNotMatch(bodyEn, /†/);
+
+  // 已发布区块（含 ‡ 行与脚注）回读与幂等重放；v1.1.md 附带尾注也可回读
+  const parsedZh = parseRankingBlock(quoted(bodyZh), true);
+  const parsedEn = parseRankingBlock(quoted(bodyEn), true);
+  const parsedFlat = parseRankingBlock(`<!-- RANKING:START -->\n${bodyZh}\n\n总分按未舍入值排序，真同分并列。\n<!-- RANKING:END -->`, false);
+  for (const parsed of [parsedZh, parsedEn, parsedFlat]) {
+    assert.deepEqual(parsed.sources, [opencodeSource, agySource]);
+    assert.deepEqual(parsed.modelIds, ['agy/gemini-4-neon', 'bench/a', 'opencode-go/glm-5.4']);
+  }
+  assert.equal(rankingBody({ ...draft, sources: parsedZh.sources }, true), bodyZh, '含 agy 批次中文重放必须幂等');
+  assert.equal(rankingBody({ ...draft, sources: parsedEn.sources }, false), bodyEn, '含 agy 批次英文重放必须幂等');
+  assertSamePublication([
+    { file: 'README.md', ranking: parsedZh },
+    { file: 'README.en.md', ranking: parsedEn },
+    { file: 'rankings/v1.1.md', ranking: parsedFlat },
+  ]);
+
+  // 兼容守卫：从已有 opencode 扩榜升级到 opencode + agy 必须通过；篡改已发布 agy 版本必须拒绝
+  const base = { digest: DIGEST, modelIds: ['bench/a'] };
+  const openOnlyBody = rankingBody({
+    digest: DIGEST,
+    sources: [opencodeSource],
+    scores: [score('bench/a', 86), score('opencode-go/glm-5.4', 77.5)],
+    count: 33,
+    date: '2026-12-07',
+  }, true);
+  assert.doesNotThrow(() => assertExtensionCompatible(parseRankingBlock(quoted(openOnlyBody), true), base, [opencodeSource, agySource]));
+  assert.doesNotThrow(() => assertExtensionCompatible(parsedZh, base, [opencodeSource, agySource]));
+  assert.throws(() => assertExtensionCompatible(parsedZh, base, [opencodeSource, { ...agySource, harnessVersion: '1.5.29' }]), /执行器变化/);
+
+  // parseSource 拒绝非法 harness 标记
+  for (const bad of [
+    `<!-- EXTENSION-SOURCE:{"runId":"r1","digest":"${PART_DIGEST}","opencodeVersion":"opencode v2.5.1","modelIds":["agy/a"],"harness":"agy"} -->`,
+    `<!-- EXTENSION-SOURCE:{"runId":"r1","digest":"${PART_DIGEST}","opencodeVersion":"opencode v2.5.1","modelIds":["agy/a"],"harness":"other","harnessVersion":"1.0"} -->`,
+    `<!-- EXTENSION-SOURCE:{"runId":"r1","digest":"${PART_DIGEST}","opencodeVersion":"opencode v2.5.1","modelIds":["agy/a"],"harnessVersion":"1.5.28"} -->`,
+  ]) {
+    assert.throws(() => parseRankingBlock(quoted(`<!-- PROTOCOL:v1.1 ${DIGEST} -->\n<!-- EXTENSION:v1.1 base=${DIGEST} -->\n${bad}`), true),
+      /来源标记无效/);
+  }
+
+  // 若 agy 批次模型全被违约剔除，榜上无 agy 行则不渲染 ‡ 与脚注
+  const disqualifiedAgy = rankingBody({
+    digest: DIGEST,
+    sources: [agySource],
+    scores: [score('bench/a', 86)],
+    count: 33,
+    date: '2026-12-11',
+  }, true);
+  assert.doesNotMatch(disqualifiedAgy, /‡|Antigravity/);
+  assert.deepEqual(parseRankingBlock(quoted(disqualifiedAgy), true).sources, [agySource]);
+}
+
 export function runSyncRankingsTests(): void {
   testParse();
   testRoundTrip();
@@ -269,5 +389,6 @@ export function runSyncRankingsTests(): void {
   testMissing();
   testAtomicWrite();
   testLegacyEntry();
-  console.log('✓ sync-rankings 增量发布：来源解析 / 兼容守卫 / 分组 / 缺槽报告 / 整批写入 / 旧入口');
+  testAgyProvenance();
+  console.log('✓ sync-rankings 增量发布：来源解析 / 兼容守卫 / 分组 / 缺槽报告 / 整批写入 / 旧入口 / agy 标注');
 }

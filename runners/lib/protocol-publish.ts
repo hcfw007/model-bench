@@ -1,10 +1,33 @@
 import { rankScores, type ModelScore } from './score.ts';
 
-export function rankingTable(scores: ModelScore[], count: number, date: string, chinese: boolean): string {
-  const rows = rankScores(scores).map(({ rank, score }) =>
-    `| ${rank} | \`${score.modelId}\` | **${score.total.toFixed(1)}** |`);
+export interface RankingTableOptions {
+  /** 来自 agy 执行器的模型 id；行内标 ‡ */
+  readonly agyModelIds?: ReadonlySet<string>;
+  /** 出现在表内的 agy CLI 版本（用于渲染表下 ‡ 脚注） */
+  readonly agyVersions?: readonly string[];
+}
+
+function agyFootnote(versions: readonly string[], chinese: boolean): string {
+  const versionText = versions.join(' / ');
+  return chinese
+    ? `‡ 用 Antigravity CLI（agy ${versionText}）执行，不是 opencode；工具调用、子代理与换模型轨迹从 agy 会话记录映射成同一格式，按相同断言判分。`
+    : `‡ Run with the Antigravity CLI (agy ${versionText}) instead of opencode; tool calls, subagents and model switches are mapped from agy transcripts and graded with the same assertions.`;
+}
+
+export function rankingTable(
+  scores: readonly ModelScore[], count: number, date: string, chinese: boolean, options: RankingTableOptions = {},
+): string {
+  const { agyModelIds, agyVersions = [] } = options;
+  let hasAgyRow = false;
+  const rows = rankScores([...scores]).map(({ rank, score }) => {
+    const isAgy = agyModelIds?.has(score.modelId) ?? false;
+    if (isAgy) hasAgyRow = true;
+    return `| ${rank} | \`${score.modelId}\`${isAgy ? ' ‡' : ''} | **${score.total.toFixed(1)}** |`;
+  });
+  if (hasAgyRow && agyVersions.length === 0) throw new Error('渲染 agy 榜单行缺少 agy 版本');
+  const footnote = hasAgyRow ? ['', agyFootnote(agyVersions, chinese)] : [];
   return [chinese ? '| # | 模型 | 总分 |' : '| # | Model | Score |', '|---|---|---|', ...rows,
-    '', chinese ? `${count} 个用例 · ${date}` : `${count} cases · ${date}`].join('\n');
+    '', chinese ? `${count} 个用例 · ${date}` : `${count} cases · ${date}`, ...footnote].join('\n');
 }
 
 export function replaceRanking(source: string, body: string, quoted: boolean): string {

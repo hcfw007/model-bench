@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import type { BenchConfig } from '../lib/config.ts';
 import {
@@ -6,7 +9,10 @@ import {
   type ModelIdentity, type ProtocolCase, type ProtocolLock, type ProtocolManifest,
 } from '../lib/protocol.ts';
 import type { RunResults } from '../lib/protocol-results.ts';
-import { extensionScores, missingExtensionSlots, type SlotIdentity } from '../lib/ranking-extension.ts';
+import {
+  AGY_GRADING_RUNNER_FILES, AGY_HARNESS_FILE, extensionScores, missingExtensionSlots, readAgyHarness,
+  type AgyHarness, type ExtensionPart, type SlotIdentity,
+} from '../lib/ranking-extension.ts';
 import type { CaseOutcome, CaseResult } from '../lib/score.ts';
 
 const MOCK = 'a13ff60dec5f13e33d30f0b02903ed9907b94dd7';
@@ -47,11 +53,18 @@ function makeConfig(
 }
 
 function files(runnerHash: string, configHash: string): Record<string, string> {
+  const gradingRunners = Object.fromEntries(AGY_GRADING_RUNNER_FILES.map((path, index) => [
+    path,
+    `${index.toString(16).padStart(2, '0')}${'b'.repeat(62)}`,
+  ]));
   return {
     'bench.config.jsonc': configHash,
-    'runners/lib/runner.ts': 'b'.repeat(64),
+    ...gradingRunners,
     'runners/lib/turn-run-process.ts': runnerHash,
+    'runners/run-bench.ts': 'a'.repeat(64),
     'cases/l0-01.json': 'c'.repeat(64),
+    'fixtures/sample.txt': 'd'.repeat(64),
+    'judges/README.md': 'e'.repeat(64),
   };
 }
 
@@ -336,6 +349,124 @@ function testBaseGate(): void {
   assert.equal(violatedBase.results.length, base.results.length);
 }
 
+function agyHarnessFor(
+  models: readonly string[],
+  agyVersion = '1.5.28',
+): AgyHarness {
+  return {
+    harness: 'agy',
+    agyVersion,
+    models: models.map((id) => ({ id, agyModel: id.slice('agy/'.length) })),
+    switchModel: 'bench/primary#high',
+    switchFallback: 'bench/fallback#high',
+  };
+}
+
+function agyPart(
+  cases: readonly ProtocolCase[],
+  runId: string,
+  options: TrialOptions & { readonly harness?: AgyHarness } = {},
+): ExtensionPart {
+  const models = options.models ?? ['agy/gemini-4-neon'];
+  const fileHashes = options.fileHashes ?? {
+    ...files('1'.repeat(64), '2'.repeat(64)),
+    'runners/run-bench.ts': '3'.repeat(64),
+    'runners/lib/agy/adapter.ts': '4'.repeat(64),
+  };
+  const run = trialPart(cases, runId, {
+    ...options,
+    models,
+    opencodeVersion: options.opencodeVersion ?? 'opencode v2.5.1',
+    config: options.config ?? makeConfig(models, '/agy-trial'),
+    fileHashes,
+  });
+  return { run, agyHarness: options.harness ?? agyHarnessFor(models) };
+}
+
+function testAgyExtension(): void {
+  const base = baseRun();
+  const fullAgy = agyPart(CASES, 'agy-full');
+  assert.deepEqual(missingExtensionSlots(base, [fullAgy]), []);
+  const scores = extensionScores(base, [fullAgy]);
+  assert.deepEqual(scores.map(({ modelId }) => modelId), ['agy/gemini-4-neon']);
+  assert.equal(scores[0].cases, 99);
+  assert.equal(scores[0].total, 100);
+
+  // 互补 agy 批次（29+4）允许不同 opencodeVersion，但同组 agyVersion 必须一致
+  const agy29 = agyPart(PART29_CASES, 'agy-29', { opencodeVersion: 'opencode v2.5.1' });
+  const agy4 = agyPart(PART4_CASES, 'agy-4', { opencodeVersion: 'opencode v2.5.2' });
+  assert.equal(extensionScores(base, [agy29, agy4]).length, 1);
+  assert.throws(() => extensionScores(base, [agy29, agyPart(PART4_CASES, 'agy-4b',
+    { harness: agyHarnessFor(['agy/gemini-4-neon'], '1.5.29') })]), /agy 版本不一致/);
+
+  // 判分子集任一文件哈希不同、缺失或多出 → 拒绝
+  for (const path of [...AGY_GRADING_RUNNER_FILES, 'cases/l0-01.json', 'fixtures/sample.txt', 'judges/README.md']) {
+    const tampered = { ...fullAgy.run.protocol.manifest.files, [path]: '9'.repeat(64) };
+    assert.throws(() => extensionScores(base, [agyPart(CASES, 'agy-tampered', { fileHashes: tampered })]),
+      /判分输入与正式基线不一致/, `修改 ${path} 必须拒绝`);
+  }
+  const missingRunner = { ...fullAgy.run.protocol.manifest.files };
+  delete missingRunner['runners/lib/score.ts'];
+  assert.throws(() => extensionScores(base, [agyPart(CASES, 'agy-miss-runner', { fileHashes: missingRunner })]),
+    /缺少判分输入文件/);
+  const missingAsset = { ...fullAgy.run.protocol.manifest.files };
+  delete missingAsset['fixtures/sample.txt'];
+  assert.throws(() => extensionScores(base, [agyPart(CASES, 'agy-miss-asset', { fileHashes: missingAsset })]),
+    /缺少判分输入文件/);
+  const extraAsset = { ...fullAgy.run.protocol.manifest.files, 'cases/extra.json': '8'.repeat(64) };
+  assert.throws(() => extensionScores(base, [agyPart(CASES, 'agy-extra-asset', { fileHashes: extraAsset })]),
+    /基线外判分输入文件/);
+
+  // 缺 agy-harness.json 或字段不合法 → 拒绝
+  assert.throws(() => extensionScores(base, [fullAgy.run]), /缺少 agy-harness\.json/);
+  assert.throws(() => extensionScores(base, [{ run: fullAgy.run, agyHarness: { ...fullAgy.agyHarness!, agyVersion: '  ' } }]),
+    /agyVersion/);
+  assert.throws(() => extensionScores(base, [{ run: fullAgy.run, agyHarness: { ...fullAgy.agyHarness!, models: [{ id: 'agy/other', agyModel: 'other' }] } }]),
+    /未覆盖全部模型/);
+
+  // 混用 agy 与非 agy 模型 → 拒绝；非 agy 批次附带 agy-harness.json → 拒绝
+  const mixed = trialPart(CASES, 'mixed', { models: ['agy/gemini-4-neon', 'new/alpha'] });
+  assert.throws(() => extensionScores(base, [{ run: mixed, agyHarness: agyHarnessFor(['agy/gemini-4-neon']) }]),
+    /混用 agy 与非 agy/);
+  assert.throws(() => extensionScores(base, [{ run: trialPart(CASES, 'opencode-with-harness'), agyHarness: agyHarnessFor(NEW_MODELS) }]),
+    /非 agy 增补来源不得附带/);
+
+  // agy 不参与 opencodeVersion 比较，但 opencode 批次之间仍要比较
+  const open29 = trialPart(PART29_CASES, 'open-29', { opencodeVersion: 'opencode v2.4.4' });
+  const open4 = trialPart(PART4_CASES, 'open-4', { opencodeVersion: 'opencode v2.4.4' });
+  assert.equal(extensionScores(base, [open29, fullAgy, open4]).length, 3);
+  const open4Mismatch = trialPart(PART4_CASES, 'open-4-diff', { opencodeVersion: 'opencode v2.5.1' });
+  assert.throws(() => extensionScores(base, [open29, fullAgy, open4Mismatch]), /OpenCode 版本不一致/);
+
+  // agy 批次不做配额回退：即使配置了 quotaFallback 也拒绝 actualModelRef 漂移
+  const agyPolicy = { from: 'agy', to: 'backup' };
+  const policyBase = buildRun({ cases: CASES, models: BASE_MODELS, mode: 'formal', concurrency: 5,
+    opencodeVersion: BASE_VERSION, runId: 'base-agy-policy', config: makeConfig(BASE_MODELS, '/bench', agyPolicy),
+    fileHashes: files(OLD_RUNNER, 'f'.repeat(64)) });
+  const agyWithPolicy = agyPart(CASES, 'agy-policy', { config: makeConfig(['agy/gemini-4-neon'], '/agy', agyPolicy) });
+  const fallbackRun = applyFallback(agyWithPolicy.run, {
+    slot: { modelId: 'agy/gemini-4-neon', caseId: 'l0-01', repeatIndex: 0 },
+    actualModelRef: 'backup/gemini-4-neon#high',
+    triggerModelRef: 'agy/gemini-4-neon#high',
+  });
+  assert.throws(() => extensionScores(policyBase, [{ run: fallbackRun, agyHarness: agyWithPolicy.agyHarness }]),
+    /实际执行模型/);
+
+  // readAgyHarness 目录读取校验
+  const temp = mkdtempSync(join(tmpdir(), 'agy-harness-'));
+  try {
+    assert.equal(readAgyHarness(temp), undefined);
+    writeFileSync(join(temp, AGY_HARNESS_FILE), JSON.stringify(agyHarnessFor(['agy/gemini-4-neon'])));
+    assert.equal(readAgyHarness(temp)?.agyVersion, '1.5.28');
+    writeFileSync(join(temp, AGY_HARNESS_FILE), '{bad json');
+    assert.throws(() => readAgyHarness(temp), /JSON 解析失败/);
+    writeFileSync(join(temp, AGY_HARNESS_FILE), JSON.stringify({ harness: 'other', agyVersion: '1.0', models: [{ id: 'agy/a', agyModel: 'a' }] }));
+    assert.throws(() => readAgyHarness(temp), /harness 必须为 agy/);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 export function runRankingExtensionTests(): void {
   testHappyPath();
   testCoverage();
@@ -343,4 +474,5 @@ export function runRankingExtensionTests(): void {
   testOutcomes();
   testActualModelFallback();
   testBaseGate();
+  testAgyExtension();
 }

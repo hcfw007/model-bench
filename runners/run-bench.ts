@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { agyVersion, isAgyRef, specToAgyModel, writeAgyHarness } from './lib/agy/model.ts';
 import { loadConfig, type ModelSpec } from './lib/config.ts';
 import { loadCases, type CaseDef } from './lib/runner.ts';
 import { runSerialModels } from './lib/run-serial.ts';
@@ -129,6 +130,11 @@ if (specs.length === 0) {
   console.error('没有可用模型。');
   process.exit(1);
 }
+const agySpecs = specs.filter((spec) => isAgyRef(spec.model) || isAgyRef(spec.id));
+if (agySpecs.length > 0) {
+  if (!cfg.agy) throw new Error('所选模型包含 agy/，但 bench.config.jsonc 缺少 agy 配置');
+  for (const spec of agySpecs) specToAgyModel(spec);
+}
 
 if (dryRun) {
   let bad = 0;
@@ -159,7 +165,15 @@ if (process.getuid?.() === 0 || process.geteuid?.() === 0) throw new Error('run-
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const outDir = resolve(root, arg('out', `reports/${mode}/${stamp}`));
-if (existsSync(resolve(outDir, 'results.json')) || existsSync(resolve(outDir, 'protocol.lock.json'))) throw new Error('输出目录已有运行记录');
+if (existsSync(resolve(outDir, 'results.json')) || existsSync(resolve(outDir, 'protocol.lock.json'))
+  || existsSync(resolve(outDir, 'agy-harness.json'))) throw new Error('输出目录已有运行记录');
+const resolvedAgyVersion = agySpecs.length > 0 ? agyVersion(cfg.agy!.bin) : undefined;
+
+function writeAgyHarnessIfNeeded(): void {
+  if (agySpecs.length > 0 && cfg.agy && resolvedAgyVersion !== undefined) {
+    writeAgyHarness(outDir, cfg.agy, agySpecs, resolvedAgyVersion);
+  }
+}
 
 function writeLocalLock(): ProtocolLock {
   assertMockRepoClean(cfg.bench.mockRepo);
@@ -175,12 +189,14 @@ function writeLocalLock(): ProtocolLock {
 if (args.includes('--lock-only')) {
   if (repair) throw new Error('--lock-only 不接受补槽参数');
   const lock = writeLocalLock();
+  writeAgyHarnessIfNeeded();
   console.log(`冻结内容摘要: ${contentDigest(lock)}\n锁清单: ${resolve(outDir, 'protocol.lock.json')}`);
   process.exit(0);
 }
 
 function runSerialTrial(): RunResults {
   const protocol = writeLocalLock();
+  writeAgyHarnessIfNeeded();
   const startedAt = new Date();
   const results = runSerialModels({ cfg, casesRoot, cases, specs: [...protocol.models], repeat, outDir });
   const finishedAt = new Date();
@@ -195,10 +211,17 @@ function runSerialTrial(): RunResults {
 }
 
 console.log(`${mode}｜并发 ${concurrency}｜模型 ${specs.length} 个｜${repair?.slots.length ?? specs.length * cases.length * repeat} 个用例槽位`);
-const outcome = mode === 'trial' && concurrency === 1 ? runSerialTrial() : { config: cfg, ...await runParallelModels({
-  cfg, configPath, repoRoot: root, cases, specs, repeat, concurrency, layers, only, outDir, mode,
-  repair, expectedManifestDigest: base && digestExceptConcurrency(base.protocol.manifest),
-}) };
+let outcome: RunResults;
+if (mode === 'trial' && concurrency === 1) {
+  outcome = runSerialTrial();
+} else {
+  assertMockRepoClean(cfg.bench.mockRepo);
+  writeAgyHarnessIfNeeded();
+  outcome = { config: cfg, ...await runParallelModels({
+    cfg, configPath, repoRoot: root, cases, specs, repeat, concurrency, layers, only, outDir, mode,
+    repair, expectedManifestDigest: base && digestExceptConcurrency(base.protocol.manifest),
+  }) };
+}
 const { scores, excluded } = writeFinalReports(outDir, outcome);
 if (outcome.meta.workers.some(({ status }) => status !== 'complete')
   || outcome.results.some(({ outcome: result }) => result === 'error' || result === 'missing_evidence')) process.exitCode = 1;

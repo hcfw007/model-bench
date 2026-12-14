@@ -1,5 +1,7 @@
 import { join } from 'node:path';
 
+import { isAgyRef } from './agy/model.ts';
+import { runAgyTurns } from './agy/loop.ts';
 import type { AssertCtx, AssertResult } from './assert-artifacts.ts';
 import { assertTrajectory } from './assert-trajectory.ts';
 import type { RunOpts } from './runner.ts';
@@ -28,6 +30,10 @@ export function assertContext(opts: RunOpts, cwd: string, startedAt: number, evi
 export function runTurns(
   opts: RunOpts, ctx: CaptureContext, scratch: string, startedAt: number, evidence: RunEvidence,
 ): void {
+  if (isAgyRef(opts.modelRef)) {
+    runAgyTurns(opts, ctx, scratch, startedAt, evidence);
+    return;
+  }
   const { cfg, caseDef, modelRef } = opts;
   const { cwd, title, scenario } = ctx;
   const { switchModelAfterTurn } = caseDef;
