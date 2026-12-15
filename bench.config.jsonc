@@ -27,7 +27,9 @@
     { "id": "volc-a/deepseek-v4.1-flash-economy", "model": "volc-a/deepseek-v4.1-flash-economy", "variant": "high" },
     { "id": "mimo/mimo-v2.6-pro",      "model": "mimo/mimo-v2.6-pro",      "variant": "high" },
     { "id": "mimo/mimo-v2.6-flash",    "model": "mimo/mimo-v2.6-flash",    "variant": "high" },
-    { "id": "agy/gemini-4-neon",       "model": "agy/gemini-4-neon",       "variant": "high" }
+    { "id": "agy/gemini-4-neon",       "model": "agy/gemini-4-neon",       "variant": "high" },
+    { "id": "agy/gemini-4-carbon",     "model": "agy/gemini-4-carbon",     "variant": "high" },
+    { "id": "agy/gemini-4-hydrogen",   "model": "agy/gemini-4-hydrogen",   "variant": "high" }
   ],
 
   "agy": {
