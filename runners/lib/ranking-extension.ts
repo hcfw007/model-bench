@@ -323,6 +323,16 @@ interface ExtensionSource {
   readonly rows: readonly CaseResult[];
 }
 
+/**
+ * 增补模型默认只收官方 id 的 high 档。agy 批次另外允许其他推理档位，但 id 必须带档位后缀
+ * （如 agy/gemini-4-carbon-medium），让它在榜上作为独立一行出现，不会冒充 high 档成绩。
+ */
+function hasPublishableIdentity(model: ModelIdentity, agyBatch: boolean): boolean {
+  if (model.variant === 'high' && model.id === model.model) return true;
+  return agyBatch && model.variant !== undefined && model.variant !== 'high'
+    && /^[a-z]+$/.test(model.variant) && model.id === `${model.model}-${model.variant}`;
+}
+
 function collectSources(base: RunResults, inputs: readonly ExtensionPartInput[]): ExtensionSource {
   publicationScores(base);
   if (inputs.length === 0) throw new Error('缺少增补来源');
@@ -338,8 +348,9 @@ function collectSources(base: RunResults, inputs: readonly ExtensionPartInput[])
     versions = { opencode: verified.opencode, agyVersion: verified.agyVersion };
     const { run } = part;
     runIds.add(run.protocol.runId);
+    const agyBatch = isAgyBatch(run.protocol.models);
     for (const model of run.protocol.models) {
-      if (model.variant !== 'high' || model.id !== model.model) throw new Error(`增补模型必须使用官方 high 档位: ${model.id}`);
+      if (!hasPublishableIdentity(model, agyBatch)) throw new Error(`增补模型必须使用官方 high 档位: ${model.id}`);
       if (baseModels.has(model.id)) throw new Error(`增补模型与正式基线冲突: ${model.id}`);
       const seen = models.get(model.id);
       if (seen && digestOf(seen) !== digestOf(model)) throw new Error(`增补模型身份不一致: ${model.id}`);

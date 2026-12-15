@@ -383,7 +383,30 @@ function agyPart(
   return { run, agyHarness: options.harness ?? agyHarnessFor(models) };
 }
 
+function withModels(part: ExtensionPart, models: ProtocolLock['models']): ExtensionPart {
+  return { ...part, run: { ...part.run, protocol: { ...part.run.protocol, models } } };
+}
+
+/** agy 批次可登记非 high 档，但 id 必须带档位后缀；opencode 批次仍只收 high。 */
+function testAgyLowerEffort(): void {
+  const base = baseRun();
+  const id = 'agy/gemini-4-carbon-medium';
+  const medium = withModels(agyPart(CASES, 'agy-medium', { models: [id] }),
+    [{ id, model: 'agy/gemini-4-carbon', variant: 'medium' }]);
+  assert.deepEqual(extensionScores(base, [medium]).map(({ modelId }) => modelId), [id]);
+
+  const unsuffixed = withModels(agyPart(CASES, 'agy-medium-bare', { models: ['agy/gemini-4-carbon'] }),
+    [{ id: 'agy/gemini-4-carbon', model: 'agy/gemini-4-carbon', variant: 'medium' }]);
+  assert.throws(() => extensionScores(base, [unsuffixed]), /官方 high 档位/);
+
+  const opencodeMedium = trialPart(CASES, 'opencode-medium', { models: ['new/alpha-medium'] });
+  const lowered = { ...opencodeMedium, protocol: { ...opencodeMedium.protocol,
+    models: [{ id: 'new/alpha-medium', model: 'new/alpha', variant: 'medium' }] } };
+  assert.throws(() => extensionScores(base, [lowered]), /官方 high 档位/);
+}
+
 function testAgyExtension(): void {
+  testAgyLowerEffort();
   const base = baseRun();
   const fullAgy = agyPart(CASES, 'agy-full');
   assert.deepEqual(missingExtensionSlots(base, [fullAgy]), []);
