@@ -29,7 +29,9 @@
     { "id": "mimo/mimo-v2.6-flash",    "model": "mimo/mimo-v2.6-flash",    "variant": "high" },
     { "id": "agy/gemini-4-neon",       "model": "agy/gemini-4-neon",       "variant": "high" },
     { "id": "agy/gemini-4-carbon",     "model": "agy/gemini-4-carbon",     "variant": "high" },
-    { "id": "agy/gemini-4-hydrogen",   "model": "agy/gemini-4-hydrogen",   "variant": "high" }
+    { "id": "agy/gemini-4-hydrogen",   "model": "agy/gemini-4-hydrogen",   "variant": "high" },
+    { "id": "agy/gemini-4-carbon-medium", "model": "agy/gemini-4-carbon",  "variant": "medium" },
+    { "id": "agy/gemini-4-carbon-low",    "model": "agy/gemini-4-carbon",  "variant": "low" }
   ],
 
   "agy": {
