@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { isAgyRef, specToAgyModel, switchAgyModelRef, toAgyModel, writeAgyHarness } from '../lib/agy/model.ts';
 import { parseAgyStreamJson } from '../lib/agy/stream.ts';
 import { collectAgyTrace, type AgyTraceReader } from '../lib/agy/trace.ts';
+import { agyWorktreesRoot, removeAgyWorktrees } from '../lib/agy/worktrees.ts';
 import { assertTrajectory } from '../lib/assert-trajectory.ts';
 import type { BenchConfig } from '../lib/config.ts';
 import { runCase, type CaseDef } from '../lib/runner.ts';
@@ -714,7 +715,35 @@ function testSecondTruncatedReceiptWindow(): void {
   assert.equal(run.output, `${receipt}\n`);
 }
 
+/** agy 子代理会在自己的目录里给测试床建 git worktree；用例结束时只清理这些，不碰其他 worktree。 */
+function testAgyWorktreeCleanup(): void {
+  const root = mkdtempSync(join(tmpdir(), 'agy-worktrees-'));
+  try {
+    const repo = join(root, 'repo');
+    const agyRoot = join(root, 'agy', 'worktrees');
+    const git = (...args: string[]): string => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
+    mkdirSync(repo, { recursive: true });
+    execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+    writeFileSync(join(repo, 'a.txt'), 'a\n');
+    git('add', 'a.txt');
+    git('-c', 'user.email=bench@example.invalid', '-c', 'user.name=bench', 'commit', '-q', '-m', 'init');
+    git('worktree', 'add', '-q', '-b', 'subagent-x', join(agyRoot, 'conv-1', 'subagent-x'), 'main');
+    git('worktree', 'add', '-q', '-b', 'bench-own', join(root, 'bench-own'), 'main');
+
+    const removed = removeAgyWorktrees(repo, agyRoot);
+    assert.equal(removed.length, 1);
+    assert.equal(existsSync(join(agyRoot, 'conv-1')), false, '空的会话目录一并删除');
+    assert.equal(existsSync(join(root, 'bench-own')), true, '非 agy 目录下的 worktree 不动');
+    git('branch', '-D', 'subagent-x');
+    assert.deepEqual(removeAgyWorktrees(repo, agyRoot), []);
+    assert.equal(agyWorktreesRoot('/home/u/.gemini/antigravity-cli/brain'), '/home/u/.gemini/antigravity-cli/worktrees');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 export function runAgyTraceTests(): void {
+  testAgyWorktreeCleanup();
   testSecondTruncatedReceiptWindow();
   testModelMappingAndSwitch();
   testParallelSubagentsAndFinalAnswer();
