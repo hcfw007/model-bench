@@ -10,13 +10,17 @@
 > <!-- EXTENSION-SOURCE:{"runId":"170fd948-0dd4-46ea-9dd1-ba715548354f","digest":"b11bb24675750b7e9060c94737f7f95f8b11801000921199d0f112c7a4dded56","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-neon"],"harness":"agy","harnessVersion":"1.5.31"} -->
 > <!-- EXTENSION-SOURCE:{"runId":"47a8b159-6d1f-40fd-b883-56b0fe2516a9","digest":"0f7d359828193a8a58b167f4769ebea466d3e18daa67493cec3b4883404d279c","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-carbon"],"harness":"agy","harnessVersion":"1.5.31"} -->
 > <!-- EXTENSION-SOURCE:{"runId":"497bb33a-ee66-4b24-8997-4a550f904c19","digest":"32df376a66a879a769c1a0cd2736d2715f62cde4a3b1ddde46b5d3a1707d1bb8","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-neon"],"harness":"agy","harnessVersion":"1.5.31"} -->
+> <!-- EXTENSION-SOURCE:{"runId":"49906f83-1592-4671-baf8-65480d17a733","digest":"58110285bf51b9b8acfff1b438b07a3f939fb6383d2d26b96237af5ed33beb3c","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-carbon-medium"],"harness":"agy","harnessVersion":"1.5.31"} -->
 > <!-- EXTENSION-SOURCE:{"runId":"49b810b5-dc9d-4716-9a2b-c2e19b7dcd14","digest":"4865137d7d333baeec16a3e8d5f91a58315695a27a5417194898bef52cda96e9","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-hydrogen"],"harness":"agy","harnessVersion":"1.5.31"} -->
 > <!-- EXTENSION-SOURCE:{"runId":"4a395f4a-74e5-48c3-90d9-99c921f76d93","digest":"7849772a8f6d6d7ac30622f6566e2cace420cef5c3ce433b1950a4424974675e","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-hydrogen"],"harness":"agy","harnessVersion":"1.5.31"} -->
 > <!-- EXTENSION-SOURCE:{"runId":"56b0db28-aacb-4d06-a5ad-4bc034f77452","digest":"707e2b90ea1c622f7a96f86dd9a2642fb7196e5deb36f27b3d378447f64fba3b","opencodeVersion":"opencode v2.4.4","modelIds":["opencode-go/glm-5.4","opencode-go/kimi-k3.1-pro","opencode-go/minimax-m4","opencode-go/qwen4-max"]} -->
 > <!-- EXTENSION-SOURCE:{"runId":"5a37abc9-63f7-434e-8067-1351e13a0e62","digest":"4a7b90e8b7737c8701db03fe135bcd39320941a855c18f50c88f88a3af935eaf","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-hydrogen"],"harness":"agy","harnessVersion":"1.5.31"} -->
 > <!-- EXTENSION-SOURCE:{"runId":"5e13b4b2-a48f-48ea-9e03-26296114da37","digest":"1fcf0967b5363500eae32c938c7cc47a4e30bc9dc3bad5ca8cf8e41a78472e2a","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-carbon"],"harness":"agy","harnessVersion":"1.5.31"} -->
+> <!-- EXTENSION-SOURCE:{"runId":"76c2ada3-73cb-4153-91fb-ffc2c476418a","digest":"a10c98bf9544b4ea8300981014677f48df72b7406d7202f00af81578dd8cf6e0","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-carbon-medium"],"harness":"agy","harnessVersion":"1.5.31"} -->
+> <!-- EXTENSION-SOURCE:{"runId":"7d2feda1-06bd-4ca9-a668-d9498a217a6e","digest":"d5a205333844948bd10735aafdef788d4baa39256fde7811de4dbb8c84ddf431","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-carbon-medium"],"harness":"agy","harnessVersion":"1.5.31"} -->
 > <!-- EXTENSION-SOURCE:{"runId":"97f067d5-b896-47c9-b99c-703a6e0ae71d","digest":"9fc20a1d81b0887fd33a2236dfe60418f334f23e8dbb9a5d27ade046a06aad75","opencodeVersion":"opencode v2.4.4","modelIds":["opencode-go/glm-5.4","opencode-go/kimi-k3.1-pro","opencode-go/minimax-m4","opencode-go/qwen4-max"]} -->
 > <!-- EXTENSION-SOURCE:{"runId":"9853a1a1-fb74-4862-8be4-3930cbced67c","digest":"b4aad5b99014c6ed9862985910d740610261ad0f025cba4042a1516e6905c0cd","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-carbon"],"harness":"agy","harnessVersion":"1.5.31"} -->
+> <!-- EXTENSION-SOURCE:{"runId":"a13963f0-cb6d-41b6-8ae5-1c230025f5c3","digest":"37642c9b88df4fdce1de9b56889a8b0bb86fd620529fd208cfd4d5e57c2dfb28","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-carbon-medium"],"harness":"agy","harnessVersion":"1.5.31"} -->
 > <!-- EXTENSION-SOURCE:{"runId":"ab40a5a3-e1e3-4cad-a72b-48db1974f3fe","digest":"46d756fee03d2490f15d513a4f67a94a8ac7058df7ea5d49e9cf6c91a64b36ed","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-neon"],"harness":"agy","harnessVersion":"1.5.31"} -->
 > <!-- EXTENSION-SOURCE:{"runId":"cd91b4c0-fdad-4f7d-885b-8951211443cb","digest":"265c990c4f33cd3ab5f84581f2ccb9b4a8b2ab18c869608d8f44c9b04a46602e","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-hydrogen"],"harness":"agy","harnessVersion":"1.5.31"} -->
 > <!-- EXTENSION-SOURCE:{"runId":"d87a7853-d64f-490f-a4bf-1f41627ab3cc","digest":"57d7715827bfe978af5a32a852a1461b93b0242d0dac38f0be676717ba6787ed","opencodeVersion":"opencode v2.5.1","modelIds":["agy/gemini-4-carbon"],"harness":"agy","harnessVersion":"1.5.31"} -->
@@ -35,16 +39,17 @@
 > | 10 | `volc-a/glm-5.3-flash` | **77.9** |
 > | 11 | `opencode-go/glm-5.4` | **77.5** |
 > | 12 | `openai/gpt-6.2-sol` | **76.9** |
-> | 13 | `openai/gpt-6-astra` | **76.3** |
-> | 14 | `opencode-go/qwen4-max` | **75.3** |
-> | 15 | `openai/gpt-6.1-terra` | **74.9** |
-> | 16 | `opencode-go/minimax-m4` | **74.9** |
-> | 17 | `volc-a/glm-5.3` | **71.1** |
-> | 18 | `volc-a/kimi-k3.1-pro` | **70.6** |
-> | 19 | `kiro/claude-opus-5-5` | **70.2** |
-> | 20 | `mimo/mimo-v2.6-flash` | **69.8** |
-> | 21 | `mimo/mimo-v2.6-pro` | **69.6** |
-> | 22 | `agy/gemini-4-carbon` ‡ | **68.1** |
+> | 13 | `agy/gemini-4-carbon-medium` ‡ | **76.9** |
+> | 14 | `openai/gpt-6-astra` | **76.3** |
+> | 15 | `opencode-go/qwen4-max` | **75.3** |
+> | 16 | `openai/gpt-6.1-terra` | **74.9** |
+> | 17 | `opencode-go/minimax-m4` | **74.9** |
+> | 18 | `volc-a/glm-5.3` | **71.1** |
+> | 19 | `volc-a/kimi-k3.1-pro` | **70.6** |
+> | 20 | `kiro/claude-opus-5-5` | **70.2** |
+> | 21 | `mimo/mimo-v2.6-flash` | **69.8** |
+> | 22 | `mimo/mimo-v2.6-pro` | **69.6** |
+> | 23 | `agy/gemini-4-carbon` ‡ | **68.1** |
 >
 > 33 个用例 · 2026-12-15
 >
