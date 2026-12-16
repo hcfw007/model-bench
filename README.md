@@ -35,13 +35,13 @@
 > | 2 | `agy/gemini-4-hydrogen` ‡ | **88.7** |
 > | 3 | `openai/gpt-6-luna` | **86.8** |
 > | 4 | `agy/gemini-4-carbon-low` ‡ | **86.5** |
-> | 5 | `volc-a/deepseek-v4.1-flash` | **83.7** |
-> | 6 | `volc-a/deepseek-v4.1-flash-economy` | **83.6** |
+> | 5 | `volc/deepseek-v4.1-flash-1017` | **83.7** |
+> | 6 | `volc/deepseek-v4.1-flash-economy-1017` | **83.6** |
 > | 7 | `openai/gpt-6.2-astra` | **80.1** |
 > | 8 | `opencode-go/kimi-k3.1-pro` | **79.6** |
 > | 9 | `openai/gpt-6.1-sol` | **79.2** |
 > | 10 | `kiro/claude-sonnet-5-5` | **78.8** |
-> | 11 | `volc-a/glm-5.3-flash` | **77.9** |
+> | 11 | `volc/glm-5.3-flash` | **77.9** |
 > | 12 | `opencode-go/glm-5.4` | **77.5** |
 > | 13 | `openai/gpt-6.2-sol` | **76.9** |
 > | 14 | `agy/gemini-4-carbon-medium` ‡ | **76.9** |
@@ -49,8 +49,8 @@
 > | 16 | `opencode-go/qwen4-max` | **75.3** |
 > | 17 | `openai/gpt-6.1-terra` | **74.9** |
 > | 18 | `opencode-go/minimax-m4` | **74.9** |
-> | 19 | `volc-a/glm-5.3` | **71.1** |
-> | 20 | `volc-a/kimi-k3.1-pro` | **70.6** |
+> | 19 | `volc/glm-5.3` | **71.1** |
+> | 20 | `volc/kimi-k3.1-pro` | **70.6** |
 > | 21 | `kiro/claude-opus-5-5` | **70.2** |
 > | 22 | `mimo/mimo-v2.6-flash` | **69.8** |
 > | 23 | `mimo/mimo-v2.6-pro` | **69.6** |
