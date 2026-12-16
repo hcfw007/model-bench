@@ -19,6 +19,7 @@ opencode 个人基准：用 `opencode run` 在 mockrepo 的 worktree 里跑 case
 ## 结果后处理（都读 `reports/<dir>/results.json`）
 
 - v1.1 用 `--mode formal --repair reports/<base>` 补采集或服务故障，再 `merge-results.ts <base> <repair>`；不得替换普通失败、超时、违规或来自另一协议的槽位。
+- 扩榜批次出现违规（violation）时，按维护者约定把该层整批重跑一次，用重跑批次入榜，不另作标注；断言失败和超时仍不重跑。
 - `sync-rankings.ts reports/<dir> --version v1.1` 只发布符合协议和验收要求的正式成绩。v1.0 的 `ARCHIVED` 锚点及原始档案保持冻结。
 - 已有正式榜可通过 `sync-rankings.ts <正式基线> --part <筛题运行> --part <互补运行> --evidence <基线验收目录>` 增补模型。`--check` 只核对来源和缺题；新增模型每款 99 个唯一槽位齐全才可发布，不能用重测挑选成绩。
 - `render-report.ts`、`analyze.ts <dir> [caseId]`（失败根因）、`latency.ts <caseId> <modelId>`。
