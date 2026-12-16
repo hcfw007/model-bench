@@ -166,7 +166,24 @@ function withoutComments(value: unknown): unknown {
     .map(([key, entry]) => [key, withoutComments(entry)]));
 }
 
-/** 只比对评测口径语义：排除本地路径、候选名单与并发等调度字段。 */
+/**
+ * l3-08 的接棒组合。原组合的 OpenAI 订阅停用后，增补批次可改用登记过的替代组合；
+ * l3-08 的判据只看切换后能否延续上下文，历史 72 次在不同接棒下全部通过，接棒能力不影响判分。
+ */
+export const ALTERNATE_HANDOFFS: readonly { readonly primary: string; readonly fallback: string }[] = [
+  { primary: 'volc-c/deepseek-v4.1-flash#high', fallback: 'kiro/claude-sonnet-5-5#high' },
+];
+
+function assertApprovedHandoff(manifest: ProtocolManifest, reference: ProtocolManifest): void {
+  const { handoff } = manifest;
+  const approved = reference.handoff ? [reference.handoff, ...ALTERNATE_HANDOFFS] : [];
+  if (!handoff || !approved.some(({ primary, fallback }) =>
+    primary === handoff.primary && fallback === handoff.fallback)) {
+    throw new Error('增补来源接棒映射不在登记名单内');
+  }
+}
+
+/** 只比对评测口径语义：排除本地路径、候选名单与并发等调度字段；接棒组合另行按登记名单核对。 */
 function semanticConfig(config: BenchConfig): unknown {
   const { run } = config;
   return withoutComments({
@@ -177,8 +194,6 @@ function semanticConfig(config: BenchConfig): unknown {
       maxTurns: run.maxTurns,
       keepWorktree: run.keepWorktree,
       quotaFallback: run.quotaFallback,
-      switchModel: run.switchModel,
-      switchFallback: run.switchFallback,
     },
     weights: config.weights,
     layers: config.layers,
@@ -293,7 +308,7 @@ function assertSource(
   if (manifest.platform !== reference.platform) throw new Error('增补来源平台与正式基线不一致');
   if (manifest.mockRepoCommit !== reference.mockRepoCommit) throw new Error('增补来源测试床与正式基线不一致');
   if (digestOf(manifest.weights) !== digestOf(reference.weights)) throw new Error('增补来源层权与正式基线不一致');
-  if (digestOf(manifest.handoff ?? null) !== digestOf(reference.handoff ?? null)) throw new Error('增补来源接棒映射与正式基线不一致');
+  assertApprovedHandoff(manifest, reference);
   if (manifest.suiteDigest !== reference.suiteDigest) throw new Error('增补来源题库摘要与正式基线不一致');
   if (agy) {
     assertAgyGradingFiles(reference.files, manifest.files);
@@ -323,12 +338,18 @@ interface ExtensionSource {
   readonly rows: readonly CaseResult[];
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * 增补模型默认只收官方 id 的 high 档。agy 批次另外允许其他推理档位，但 id 必须带档位后缀
  * （如 agy/gemini-4-carbon-medium），让它在榜上作为独立一行出现，不会冒充 high 档成绩。
  */
 function hasPublishableIdentity(model: ModelIdentity, agyBatch: boolean): boolean {
   if (model.variant === 'high' && model.id === model.model) return true;
+  // 供应商不改版本号、只换快照时，用「官方 id-MMDD」区分同名模型的不同快照。
+  if (model.variant === 'high' && new RegExp(`^${escapeRegExp(model.model)}-\\d{4}$`).test(model.id)) return true;
   return agyBatch && model.variant !== undefined && model.variant !== 'high'
     && /^[a-z]+$/.test(model.variant) && model.id === `${model.model}-${model.variant}`;
 }

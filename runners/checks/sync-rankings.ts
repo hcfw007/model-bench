@@ -380,7 +380,17 @@ function testAgyProvenance(): void {
   assert.deepEqual(parseRankingBlock(quoted(disqualifiedAgy), true).sources, [agySource]);
 }
 
+/** 旧快照只在榜上改显示名；回读时还原为记录 ID，保证与正式基线的模型集核对一致。 */
+function testDisplayAlias(): void {
+  const body = rankingBody({ digest: DIGEST, sources: [],
+    scores: [score('volc-a/deepseek-v4.1-flash', 83.7), score('bench/a', 80)], count: 33, date: '2026-12-16' }, true);
+  assert.match(body, /\| 1 \| `volc\/deepseek-v4\.1-flash-1017` \| \*\*83\.7\*\* \|/);
+  assert.doesNotMatch(body, /`volc-a\//);
+  assert.deepEqual(parseRankingBlock(quoted(body), true).modelIds, ['volc-a/deepseek-v4.1-flash', 'bench/a']);
+}
+
 export function runSyncRankingsTests(): void {
+  testDisplayAlias();
   testParse();
   testRoundTrip();
   testGuards();

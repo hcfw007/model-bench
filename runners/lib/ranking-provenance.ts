@@ -159,7 +159,7 @@ export function parseRankingBlock(source: string, quoted: boolean): PublishedRan
       continue;
     }
     const row = ROW.exec(line);
-    if (row) modelIds.push(row[1]);
+    if (row) modelIds.push(recordedModelId(row[1]));
     else assertCondition(!/^\| \d+ \|/.test(line), `无法解析的榜单行: ${line}`);
   }
   assertCondition(digest !== undefined, '榜单区块缺少协议锚点');
@@ -360,8 +360,31 @@ function agyTableOptions(
   return agyModelIds.size === 0 ? {} : { agyModelIds, agyVersions: [...versions].sort(compareText) };
 }
 
+/**
+ * 榜上显示名，只改显示，原始结果、来源标记与校验仍使用记录里的 ID。
+ * - volc-a 与 volc-c 是同一火山方舟模型列表的两份订阅，榜上统一写作 volc/。
+ * - 供应商在同一模型 ID 下换了快照时，给旧成绩补上快照日期，与新快照的行区分开。
+ */
+export const DISPLAY_MODEL_IDS: Readonly<Record<string, string>> = {
+  'volc-a/glm-5.3': 'volc/glm-5.3',
+  'volc-a/glm-5.3-flash': 'volc/glm-5.3-flash',
+  'volc-a/kimi-k3.1-pro': 'volc/kimi-k3.1-pro',
+  'volc-a/deepseek-v4.1-flash': 'volc/deepseek-v4.1-flash-1017',
+  'volc-a/deepseek-v4.1-flash-economy': 'volc/deepseek-v4.1-flash-economy-1017',
+  'volc-c/deepseek-v4.1-flash-1214': 'volc/deepseek-v4.1-flash-1214',
+};
+
+if (new Set(Object.values(DISPLAY_MODEL_IDS)).size !== Object.keys(DISPLAY_MODEL_IDS).length) {
+  throw new Error('榜单显示名必须一一对应');
+}
+
+function recordedModelId(displayed: string): string {
+  return Object.entries(DISPLAY_MODEL_IDS).find(([, shown]) => shown === displayed)?.[0] ?? displayed;
+}
+
 export function rankingBody(input: RankingBodyInput, chinese: boolean): string {
-  const table = rankingTable(input.scores, input.count, input.date, chinese, agyTableOptions(input.sources, input.scores));
+  const displayed = input.scores.map((score) => ({ ...score, modelId: DISPLAY_MODEL_IDS[score.modelId] ?? score.modelId }));
+  const table = rankingTable(displayed, input.count, input.date, chinese, agyTableOptions(input.sources, input.scores));
   const anchors = input.sources.length === 0
     ? []
     : [`<!-- EXTENSION:v1.1 base=${input.digest} -->`, ...input.sources.map(sourceMarker)];

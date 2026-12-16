@@ -10,7 +10,7 @@ import {
 } from '../lib/protocol.ts';
 import type { RunResults } from '../lib/protocol-results.ts';
 import {
-  AGY_GRADING_RUNNER_FILES, AGY_HARNESS_FILE, extensionScores, missingExtensionSlots, readAgyHarness,
+  AGY_GRADING_RUNNER_FILES, AGY_HARNESS_FILE, ALTERNATE_HANDOFFS, extensionScores, missingExtensionSlots, readAgyHarness,
   type AgyHarness, type ExtensionPart, type SlotIdentity,
 } from '../lib/ranking-extension.ts';
 import type { CaseOutcome, CaseResult } from '../lib/score.ts';
@@ -235,7 +235,15 @@ function testSourceConsistency(): void {
   const movedConfig = { ...part4.config, run: { ...part4.config.run, switchModel: handoff.primary, switchFallback: handoff.fallback } };
   const movedHandoff = { ...part4, config: movedConfig };
   assert.throws(() => extensionScores(base, [part29, withManifest(movedHandoff,
-    { ...part4.protocol.manifest, handoff })]), /接棒/);
+    { ...part4.protocol.manifest, handoff })]), /接棒映射不在登记名单内/);
+
+  // 登记过的替代接棒可用，但配置必须与协议锁一致
+  const [alternate] = ALTERNATE_HANDOFFS;
+  const alternateConfig = { ...part4.config, run: { ...part4.config.run, switchModel: alternate.primary, switchFallback: alternate.fallback } };
+  const alternatePart = withManifest({ ...part4, config: alternateConfig }, { ...part4.protocol.manifest, handoff: alternate });
+  assert.equal(extensionScores(base, [part29, alternatePart]).length, 2);
+  assert.throws(() => extensionScores(base, [part29, withManifest(part4, { ...part4.protocol.manifest, handoff: alternate })]),
+    /接棒配置与锁定映射不一致/);
 
   assert.throws(() => extensionScores(base, [part29, trialPart(PART4_CASES, 'part-29')]), /runId 重复/);
   const reusedBaseRun = { ...part29, protocol: { ...part29.protocol, runId: base.protocol.runId } };
@@ -398,6 +406,17 @@ function testAgyLowerEffort(): void {
   const unsuffixed = withModels(agyPart(CASES, 'agy-medium-bare', { models: ['agy/gemini-4-carbon'] }),
     [{ id: 'agy/gemini-4-carbon', model: 'agy/gemini-4-carbon', variant: 'medium' }]);
   assert.throws(() => extensionScores(base, [unsuffixed]), /官方 high 档位/);
+
+  // 同名模型换快照：id 为「官方 id-MMDD」、high 档即可入榜；日期格式不对仍拒绝
+  const snapshotId = 'new/alpha-1214';
+  const snapshotRun = trialPart(CASES, 'opencode-snapshot', { models: [snapshotId] });
+  const snapshot = { ...snapshotRun, protocol: { ...snapshotRun.protocol,
+    models: [{ id: snapshotId, model: 'new/alpha', variant: 'high' }] } };
+  assert.deepEqual(extensionScores(base, [snapshot]).map(({ modelId }) => modelId), [snapshotId]);
+  const badDateRun = trialPart(CASES, 'opencode-snapshot-bad', { models: ['new/alpha-12'] });
+  const badDate = { ...badDateRun, protocol: { ...badDateRun.protocol,
+    models: [{ id: 'new/alpha-12', model: 'new/alpha', variant: 'high' }] } };
+  assert.throws(() => extensionScores(base, [badDate]), /官方 high 档位/);
 
   const opencodeMedium = trialPart(CASES, 'opencode-medium', { models: ['new/alpha-medium'] });
   const lowered = { ...opencodeMedium, protocol: { ...opencodeMedium.protocol,
