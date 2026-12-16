@@ -20,11 +20,11 @@
     { "id": "openai/gpt-6.1-terra",   "model": "openai/gpt-6.1-terra",   "variant": "high" },
     { "id": "openai/gpt-6-astra",     "model": "openai/gpt-6-astra",     "variant": "high" },
     { "id": "openai/gpt-6-luna",      "model": "openai/gpt-6-luna",      "variant": "high" },
-    { "id": "volc-a/glm-5.3",           "model": "volc-a/glm-5.3",           "variant": "high" },
-    { "id": "volc-a/glm-5.3-flash",     "model": "volc-a/glm-5.3-flash",     "variant": "high" },
-    { "id": "volc-a/kimi-k3.1-pro",     "model": "volc-a/kimi-k3.1-pro",     "variant": "high" },
-    { "id": "volc-a/deepseek-v4.1-flash", "model": "volc-a/deepseek-v4.1-flash", "variant": "high" },
-    { "id": "volc-a/deepseek-v4.1-flash-economy", "model": "volc-a/deepseek-v4.1-flash-economy", "variant": "high" },
+    { "id": "volc-c/glm-5.3",           "model": "volc-c/glm-5.3",           "variant": "high" },
+    { "id": "volc-c/glm-5.3-flash",     "model": "volc-c/glm-5.3-flash",     "variant": "high" },
+    { "id": "volc-c/kimi-k3.1-pro",     "model": "volc-c/kimi-k3.1-pro",     "variant": "high" },
+    { "id": "volc-c/deepseek-v4.1-flash-1214", "model": "volc-c/deepseek-v4.1-flash", "variant": "high" },
+    { "id": "volc-c/deepseek-v4.1-flash-economy", "model": "volc-c/deepseek-v4.1-flash-economy", "variant": "high" },
     { "id": "mimo/mimo-v2.6-pro",      "model": "mimo/mimo-v2.6-pro",      "variant": "high" },
     { "id": "mimo/mimo-v2.6-flash",    "model": "mimo/mimo-v2.6-flash",    "variant": "high" },
     { "id": "agy/gemini-4-neon",       "model": "agy/gemini-4-neon",       "variant": "high" },
@@ -43,8 +43,8 @@
 
   "run": {
     "repeat": 3,
-    "switchModel": "openai/gpt-6.2-astra#high",
-    "switchFallback": "openai/gpt-6.2-sol#high",
+    "switchModel": "volc-c/deepseek-v4.1-flash#high",
+    "switchFallback": "kiro/claude-sonnet-5-5#high",
     // 并行模型数；1 = 串行，>1 = 每模型独立克隆 mockrepo
     "quotaFallback": { "from": "volc-a", "to": "volc-c" },
     "concurrency": 5,
